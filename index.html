@@ -111,6 +111,19 @@ input[type=text],input:not([type]){font:16px Inter,sans-serif;min-height:44px;bo
 #mpbadge{background:#1f6f5c}
 .banner{background:#5a2a2a;border-radius:10px;padding:8px 12px;font-size:14px}
 .rules{font-size:14px;color:var(--mute);margin:0;padding-left:18px}
+.tclock{position:relative;width:62px;height:62px;flex:none;display:grid;place-items:center}
+.tclock svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.tclock .ring{fill:rgba(4,16,30,.6);stroke:rgba(255,255,255,.14);stroke-width:6}
+.tclock .arc{fill:none;stroke:var(--gold);stroke-width:6;stroke-linecap:round;stroke-dasharray:175.93;transition:stroke-dashoffset .2s linear}
+.tclock b{position:relative;font:800 25px/1 Outfit,sans-serif}
+.tclock:not(.mine){width:50px;height:50px}.tclock:not(.mine) b{font-size:20px}
+.tclock.low .arc{stroke:var(--red)}.tclock.low b{color:#ff8a7d}
+.tclock.low.mine{animation:tick 1s infinite}
+@keyframes tick{50%{transform:scale(1.1)}}
+.seat .clk{font:800 13px/20px Outfit,sans-serif;padding:0 7px;border-radius:99px;background:var(--gold);color:#1b1400;white-space:nowrap;flex:none}
+.seat .clk.low{background:var(--red);color:#2a0508}
+@media(prefers-reduced-motion:reduce){.tclock.low.mine{animation:none}.tclock .arc{transition:none}}
+@media(max-width:360px){.tclock.mine{width:50px;height:50px}.tclock.mine b{font-size:20px}.tclock:not(.mine){width:42px;height:42px}}
 .lob,.steps{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .lob li{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.06);border-radius:10px;padding:8px 12px;min-height:44px}
 .lob li b{font:700 16px Outfit,sans-serif}
@@ -229,6 +242,7 @@ p.bad{color:#ffb4a9;margin:0}
   <div class="mid">
     <div class="pile"><div class="deck" aria-hidden="true"></div><span id="deckn">0 cards</span></div>
     <div class="pile"><div id="topcard"></div><span>Top card</span></div>
+    <div class="tclock" id="turnclock" hidden aria-live="off"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="ring" cx="32" cy="32" r="28"/><circle class="arc" cx="32" cy="32" r="28"/></svg><b></b></div>
     <div class="msg" id="msg"></div>
   </div>
   <div class="me">
@@ -260,6 +274,7 @@ p.bad{color:#ffb4a9;margin:0}
     <div class="row"><label for="nopp">Opponents</label><select id="nopp"><option>1</option><option selected>2</option><option>3</option></select></div>
     <div id="botsel" class="setup"></div>
     <div class="row"><label for="speed">Bot speed</label><select id="speed"><option value="1100">Slow</option><option value="650" selected>Normal</option><option value="250">Fast</option></select></div>
+    <div class="row"><label for="tclock">Turn clock</label><select id="tclock"><option value="10" selected>10 seconds</option><option value="20">20 seconds</option><option value="0">Off</option></select></div>
     <label class="chk"><input type="checkbox" id="peek"> Show the bots' cards</label>
     <button class="primary" id="start">Start a new game with this table</button>
     <ul class="rules">
@@ -420,12 +435,46 @@ function step(){
   if(S.phase!=='play')return;
   if(!S.players.some(p=>p.status==='in'))return endRound(null);
   let g=0;while(S.players[S.cur].status!=='in'&&g++<8)S.cur=(S.cur+1)%S.players.length;
+  armClock();
   render();
   if(NET.role!=='client'&&isBot(S.players[S.cur].kind)){const i=S.cur;clearTimeout(timer);
     timer=setTimeout(()=>{if(S.phase!=='play'||S.cur!==i)return;
       const a=botMove(S.players[i].kind,view(i));
       animate(i,a).then(()=>{if(S.phase==='play'&&S.cur===i){act(i,a);if(a[0]==='fold')pulse(i)}})},+S.cfg.speed)}
 }
+/* ---------- turn clock ----------
+   People get S.cfg.clock seconds per move. When it runs out the game moves for
+   them with the Threshold 8 rule. The host (or the solo page) keeps the time. */
+let clockT=null;
+const clockOn=()=>{if(!S||S.phase!=='play'||!S.deadline)return false;const p=S.players[S.cur];return !!p&&!isBot(p.kind)&&p.status==='in'};
+function armClock(){
+  if(NET.role==='client')return;
+  const secs=+(S.cfg.clock||0), p=S.players[S.cur], key=S.round+':'+S.turn+':'+S.cur;
+  if(S.phase!=='play'||!secs||!p||isBot(p.kind)||p.status!=='in'){S.deadline=null;S.clockKey=null;clearTimeout(clockT);return}
+  if(S.clockKey===key)return;
+  S.clockKey=key;S.deadline=Date.now()+secs*1000;clearTimeout(clockT);
+  const i=S.cur;clockT=setTimeout(()=>timeUp(i,key),secs*1000+(p.kind==='remote'?900:0));
+}
+function timeUp(i,key){
+  if(!S||S.phase!=='play'||S.cur!==i||S.clockKey!==key)return;
+  if(i===ME&&busy)return;   // your own move is already on its way
+  const p=S.players[i], a=botMove('t8',view(i));
+  log(`${p.name} ran out of time, so the game moved for ${i===ME&&NET.role==='solo'?'you':'them'}.`,'sys',i);
+  if(i===ME){act(i,a);if(a[0]==='fold')pulse(i)}
+  else animate(i,a).then(()=>{if(S.phase==='play'&&S.cur===i&&S.clockKey===key){act(i,a);if(a[0]==='fold')pulse(i)}});
+}
+function clockTick(){
+  const el=$('turnclock');
+  if(!clockOn()){el.hidden=true;return}
+  const secs=+(S.cfg.clock||10), rem=Math.max(0,S.deadline-Date.now()), n=Math.ceil(rem/1000), low=n<=3;
+  el.hidden=false;el.classList.toggle('low',low);el.classList.toggle('mine',S.cur===ME);
+  el.querySelector('b').textContent=n;
+  el.setAttribute('aria-label',(S.cur===ME?'Your':S.players[S.cur].name+'’s')+' time: '+n+' seconds');
+  el.querySelector('.arc').style.strokeDashoffset=String(175.93*(1-Math.min(1,rem/(secs*1000))));
+  document.querySelectorAll('.seat .clk').forEach(k=>{k.textContent=n+'s';k.classList.toggle('low',low)});
+}
+setInterval(clockTick,200);
+$('tclock').addEventListener('change',()=>{if(S&&NET.role!=='client'){S.cfg.clock=+$('tclock').value;S.clockKey=null;armClock();render()}});
 const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 function animate(i,a){
   const seat=$('seat'+i);
@@ -522,9 +571,10 @@ function render(){
     const st=p.status==='in'?'':`<span class="big">${p.status==='out'?'Out':'Folded'}</span>`;
     const cards=S.cfg.peek&&isBot(p.kind)&&NET.role==='solo'?p.hand.slice().sort((a,b)=>a-b).map(miniHTML).join(''):'<span class="back"></span>'.repeat(p.hand.length);
     const last=p.last?`<span class="last"><span class="lg">${p.last.t}</span><span class="sh">${shortLast(p.last.t)}</span>${p.last.c?miniHTML(p.last.c):''}</span>`:'<span class="last" style="visibility:hidden">–</span>';
-    return `<div class="seat ${p.status!=='in'?p.status:''} ${playing&&S.cur===i?'turn':''}" id="seat${i}"><div class="top"><b>${esc(p.name)}</b><span class="kind">${esc(kindLabel(p))}</span>${st}<span class="score">${p.score} pts</span></div>
+    return `<div class="seat ${p.status!=='in'?p.status:''} ${playing&&S.cur===i?'turn':''}" id="seat${i}"><div class="top"><b>${esc(p.name)}</b>${clockOn()&&S.cur===i?'<span class="clk"></span>':''}<span class="kind">${esc(kindLabel(p))}</span>${st}<span class="score">${p.score} pts</span></div>
       <div class="row2"><span class="backs">${cards}</span><span class="kind">${p.hand.length}</span>${last}<span class="chips">${chips(p.score)}</span></div></div>`}).join('');
   $('deckn').textContent=`${S.deck.length} cards${S.anyFolded?' · drawing closed':''}`;
+  clockTick();
   $('topcard').innerHTML=cardHTML(S.top,'big','tabindex="-1" aria-label="Top card"');
   const me=S.players[ME]||{hand:[],score:0,status:'out'}, myTurn=playing&&S.cur===ME&&me.status==='in'&&!busy;
   const nx=nextCard(S.top), legal=new Set(me.hand.filter(c=>c===S.top||c===nx));
@@ -583,7 +633,7 @@ function botSelects(saved){
 }
 function descs(){document.querySelectorAll('#botsel select').forEach((s,i)=>{$('d'+i).textContent=BOTS[s.value].desc})}
 function readCfg(){const n=+$('nopp').value;
-  return{bots:Array.from({length:n},(_,i)=>$('b'+i).value),speed:$('speed').value,peek:$('peek').checked}}
+  return{bots:Array.from({length:n},(_,i)=>$('b'+i).value),speed:$('speed').value,peek:$('peek').checked,clock:+$('tclock').value}}
 $('nopp').addEventListener('change',()=>botSelects(S&&S.cfg.bots));
 $('botsel').addEventListener('change',descs);
 $('start').addEventListener('click',()=>{if(NET.role==='solo')newGame(readCfg());else if(NET.role==='host')hostStart();toTable()});
@@ -605,7 +655,7 @@ function pub(){
   return{seq:++NET.seq,turn:S.turn,lastAct:S.lastAct,
     players:S.players.map(p=>({name:p.name,kind:p.kind,peer:p.peer||'',host:!!p.host,hand:p.hand,status:p.status,score:p.score,draws:p.draws,last:p.last||null})),
     top:S.top,deckN:S.deck.length,anyFolded:S.anyFolded,cur:S.cur,starter:S.starter,round:S.round,phase:S.phase,
-    result:S.result,log:S.log.slice(0,12)};
+    result:S.result,log:S.log.slice(0,12),clock:+(S.cfg.clock||0),left:S.deadline&&S.phase==='play'?Math.max(0,S.deadline-Date.now()):null};
 }
 function share(){
   if(NET.role!=='host'||!NET.room||!S)return;
@@ -642,12 +692,15 @@ function onState(msg){
   const d=msg.data||{};
   if(!d.players||d.seq<=NET.gotSeq&&d.turn<=NET.turnSeen)return;
   NET.hostPeer=msg.peer;NET.gotSeq=d.seq;
+  const rcv=Date.now();
   const newMe=d.players.findIndex(p=>p.peer===NET.myPeer);
   const la=d.lastAct, fresh=la&&S&&S.lastAct&&la.n!==S.lastAct.n||la&&S&&!S.lastAct;
   const apply=()=>{
     if(d.turn!==NET.turnSeen&&NET.pending){clearTimeout(NET.pending.t);NET.pending=null;busy=false}
     NET.turnSeen=d.turn;ME=newMe;
-    S={cfg:{peek:false,speed:650},players:d.players,deck:new Array(d.deckN||0),top:d.top,played:[],anyFolded:d.anyFolded,cur:d.cur,
+    const dl=typeof d.left==='number'?rcv+d.left:null;
+    const keepDl=S&&S.deadline&&dl&&S.turn===d.turn&&S.cur===d.cur&&Math.abs(S.deadline-dl)<1500?S.deadline:dl;
+    S={cfg:{peek:false,speed:650,clock:+d.clock||0},deadline:keepDl,players:d.players,deck:new Array(d.deckN||0),top:d.top,played:[],anyFolded:d.anyFolded,cur:d.cur,
        starter:d.starter,round:d.round,phase:d.phase,result:d.result,log:d.log||[],turn:d.turn,lastAct:d.lastAct};
     lobbyUI();render();
     if(la&&fresh&&la.a&&la.a[0]==='fold'&&la.seat!==ME)pulse(la.seat);
