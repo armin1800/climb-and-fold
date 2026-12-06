@@ -234,6 +234,27 @@ p.bad{color:#ffb4a9;margin:0}
   .block{font-size:20px}
   .s1 .block{height:62px}.s2 .block{height:44px}.s3 .block{height:30px}
 }
+/* ---- whose turn: the player on turn grows (space is reserved, so nothing jumps) ---- */
+.hand{--cw:76px;--ch:106px;--cf:44px;--cw2:92px;--ch2:128px;--cf2:54px;align-items:flex-end;min-height:calc(var(--ch2) + 14px)}
+.hand .card{width:var(--cw);height:var(--ch);font-size:var(--cf);transition:transform .15s,width .25s,height .25s,font-size .25s,filter .25s}
+.me.myturn .hand .card{width:var(--cw2);height:var(--ch2);font-size:var(--cf2)}
+.me:not(.myturn) .hand .card{filter:brightness(.8)}
+.me{border-radius:16px;padding:6px 10px 8px;transition:background .25s,box-shadow .25s}
+.me.myturn{background:rgba(255,201,74,.09);box-shadow:0 0 0 2px rgba(255,201,74,.65),0 0 28px rgba(255,201,74,.22)}
+.tag.yturn{background:var(--gold);color:#1b1400;font-weight:700}
+.seat{transition:box-shadow .25s,background .25s}
+.seat.turn{background:rgba(255,201,74,.14);box-shadow:0 0 0 3px var(--gold),0 0 24px rgba(255,201,74,.4);animation:glow 1.6s ease-in-out infinite}
+.seat.turn b{color:var(--gold)}
+.seat .row2{min-height:36px}
+.seat .back{transition:width .25s,height .25s}
+.seat.turn .back{width:22px;height:32px;border-radius:4px}
+@keyframes glow{50%{box-shadow:0 0 0 3px var(--gold),0 0 36px rgba(255,201,74,.7)}}
+@media(prefers-reduced-motion:reduce){.seat.turn{animation:none}.hand .card,.seat .back{transition:none}}
+@media(max-width:700px){.hand{--cw:60px;--ch:84px;--cf:34px;--cw2:72px;--ch2:101px;--cf2:41px}}
+@media(max-width:640px){.hand{--cw:62px;--ch:88px;--cf:36px;--cw2:74px;--ch2:104px;--cf2:43px}.me{padding:4px 6px 6px}.seat .row2{min-height:34px}}
+@media(max-width:640px) and (min-height:640px){.hand{--cw:68px;--ch:96px;--cf:40px;--cw2:80px;--ch2:112px;--cf2:47px}}
+@media(max-width:360px){.hand{--cw:54px;--ch:78px;--cf:32px;--cw2:64px;--ch2:90px;--cf2:38px}}
+@media(orientation:landscape) and (max-height:520px){.hand{--cw:58px;--ch:82px;--cf:34px;--cw2:66px;--ch2:93px;--cf2:39px;min-height:calc(var(--ch2) + 12px)}.seat .row2{min-height:32px}.me{padding:3px 6px 4px}}
 </style></head><body>
 <div class="wrap">
 <header><h1>Climb and Fold</h1><span class="tag" id="mpbadge" hidden></span><span class="meta" id="meta">Round 1</span><span class="sp"></span><button id="newg">New game</button></header>
@@ -246,7 +267,7 @@ p.bad{color:#ffb4a9;margin:0}
     <div class="msg" id="msg"></div>
   </div>
   <div class="me">
-    <div class="mebar"><b style="font:700 18px Outfit,sans-serif">You</b><span class="chips" id="mychips"></span><span class="tag" id="mytag" hidden></span><span class="acts"><button id="draw">Draw a card</button><button id="fold">Fold</button></span></div>
+    <div class="mebar"><b style="font:700 18px Outfit,sans-serif">You</b><span class="tag yturn" id="yturn" hidden>Your turn</span><span class="chips" id="mychips"></span><span class="tag" id="mytag" hidden></span><span class="acts"><button id="draw">Draw a card</button><button id="fold">Fold</button></span></div>
     <div class="hand" id="hand" aria-label="Your hand"></div>
   </div>
   <div class="overlay" id="overlay" hidden><div class="panel" id="panel"></div></div>
@@ -274,7 +295,7 @@ p.bad{color:#ffb4a9;margin:0}
     <div class="row"><label for="nopp">Opponents</label><select id="nopp"><option>1</option><option selected>2</option><option>3</option></select></div>
     <div id="botsel" class="setup"></div>
     <div class="row"><label for="speed">Bot speed</label><select id="speed"><option value="1100">Slow</option><option value="650" selected>Normal</option><option value="250">Fast</option></select></div>
-    <div class="row"><label for="tclock">Turn clock</label><select id="tclock"><option value="10" selected>10 seconds</option><option value="20">20 seconds</option><option value="0">Off</option></select></div>
+    <div class="row"><label for="tclock">Turn clock</label><select id="tclock"><option value="10" selected>10 seconds</option><option value="20">20 seconds</option><option value="1">1 second (for fun)</option><option value="0">Off</option></select></div>
     <label class="chk"><input type="checkbox" id="peek"> Show the bots' cards</label>
     <button class="primary" id="start">Start a new game with this table</button>
     <ul class="rules">
@@ -544,7 +565,8 @@ let prevPhase=null;
 function fitHand(){
   const h=$('hand'),cs=h.querySelectorAll('.card');h.style.removeProperty('--ov');
   if(cs.length<2)return;
-  const w=cs[0].offsetWidth,ov0=parseFloat(getComputedStyle(h).getPropertyValue('--ov0'))||0,
+  const big=h.parentElement.classList.contains('myturn');
+  const w=parseFloat(getComputedStyle(h).getPropertyValue(big?'--cw2':'--cw'))||cs[0].offsetWidth,ov0=parseFloat(getComputedStyle(h).getPropertyValue('--ov0'))||0,
         avail=h.clientWidth-parseFloat(getComputedStyle(h).paddingLeft)-parseFloat(getComputedStyle(h).paddingRight),
         need=cs.length*w-(cs.length-1)*ov0;
   if(need>avail)h.style.setProperty('--ov',Math.min(w-18,(cs.length*w-avail)/(cs.length-1))+'px');
@@ -581,6 +603,8 @@ function render(){
   $('hand').innerHTML=S.phase==='wait'?'<span class="kind">Cards are dealt when the game starts.</span>':me.hand.length?me.hand.slice().sort((a,b)=>a-b).map(c=>{const ok=myTurn&&legal.has(c);
       return cardHTML(c,ok?'ok':myTurn?'no':'',ok?`data-play="${c}" aria-label="Play ${NAME[c]}"`:'disabled')}).join('')
     :'<span class="kind">No cards in hand</span>';
+  const mine=playing&&S.cur===ME&&me.status==='in';
+  document.querySelector('.me').classList.toggle('myturn',mine);$('yturn').hidden=!mine;
   fitHand();fitTable();
   if(S.phase==='play'&&prevPhase!=='play')toTable();
   prevPhase=S.phase;
