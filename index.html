@@ -111,6 +111,25 @@ input[type=text],input:not([type]){font:16px Inter,sans-serif;min-height:44px;bo
 #mpbadge{background:#1f6f5c}
 .banner{background:#5a2a2a;border-radius:10px;padding:8px 12px;font-size:14px}
 .rules{font-size:14px;color:var(--mute);margin:0;padding-left:18px}
+.lob,.steps{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.lob li{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.06);border-radius:10px;padding:8px 12px;min-height:44px}
+.lob li b{font:700 16px Outfit,sans-serif}
+.lob li .st{margin-left:auto;color:var(--mute);font-size:14px;text-align:right}
+.lob .dot{width:11px;height:11px;border-radius:50%;background:#5fd08f;flex:none}
+.lob .wait .dot{background:var(--gold);animation:blink 1s infinite}
+.lob .bad .dot{background:var(--red)}.lob .bad .st{color:#ffb4a9}
+.lob .bot .dot{background:#6d86a3}.lob .bot b{color:var(--mute)}
+.steps li{position:relative;padding-left:28px;color:var(--mute)}
+.steps li::before{content:'';position:absolute;left:3px;top:.35em;width:13px;height:13px;border-radius:50%;border:2px solid #6d86a3}
+.steps li.ok,.steps li.wait{color:var(--ink)}
+.steps li.ok::before{background:#5fd08f;border-color:#5fd08f}
+.steps li.wait::before{border-color:var(--gold);animation:blink 1s infinite}
+.steps li.fail{color:#ffb4a9}.steps li.fail::before{background:var(--red);border-color:var(--red)}
+p.bad{color:#ffb4a9;margin:0}
+.lobhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
+.lobcode{font:800 34px/1 Outfit,sans-serif;letter-spacing:.08em;color:var(--gold)}
+@keyframes blink{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.lob .wait .dot,.steps li.wait::before{animation:none}}
 @media(max-width:700px){.below{grid-template-columns:minmax(0,1fr)}.card{width:60px;height:84px;font-size:34px}.card.big{width:66px;height:92px;font-size:38px}.deck{width:58px;height:84px}.hand{--ov0:12px}}
 @media(prefers-reduced-motion:reduce){.hand .card{transition:none}.hand .card.ok:hover{transform:none}}
 /* ---- phone held upright: the whole table on one screen ---- */
@@ -486,8 +505,8 @@ function fitTable(){
   const hh=hd.getBoundingClientRect().height+parseFloat(getComputedStyle(hd).marginBottom)+parseFloat(getComputedStyle(wr).paddingTop)+4;
   document.documentElement.style.setProperty('--hh',Math.ceil(hh)+'px');
 }
-function toTable(){
-  if(!matchMedia('(max-width:640px), (orientation:landscape) and (max-height:520px)').matches)return;
+function toTable(any){
+  if(!any&&!matchMedia('(max-width:640px), (orientation:landscape) and (max-height:520px)').matches)return;
   const t=$('table').getBoundingClientRect();
   if(t.top<-4||t.top>innerHeight*.25)$('table').scrollIntoView({block:'start',behavior:calm()?'auto':'smooth'});
 }
@@ -531,8 +550,10 @@ function render(){
   else m=`${esc(S.players[S.cur].name)} is thinking…`;
   $('msg').innerHTML=m;
   $('log').innerHTML=S.log.map(e=>`<li class="${e.cls||(e.s===ME?'you':'')}">${esc(e.t)}</li>`).join('');
-  const ov=$('overlay');ov.hidden=playing||!!S.dismissed||!S.result;
-  if(!playing&&S.result){
+  const lob=!!NET.join||NET.hostGone||NET.role!=='solo'&&S.phase==='wait';
+  const ov=$('overlay');ov.hidden=!lob&&(playing||!!S.dismissed||!S.result);
+  if(lob)$('panel').innerHTML=lobbyHTML();
+  else if(!playing&&S.result){
     const rows=S.result.rows.map(r=>`<tr><td>${esc(r.name)}</td><td class="h">${r.hand.length?r.hand.map(miniHTML).join(' '):'–'}</td><td>${esc(r.status)}</td><td>${r.back?`+${r.pts} −${r.back}`:`+${r.pts}`}</td><td><b>${r.total}</b></td></tr>`).join('');
     let head=`<h2>Round ${S.round} scored</h2>`, btn='<button class="primary" id="nextr">Next round</button>';
     let table=`<div style="overflow-x:auto"><table class="res"><tr><th>Player</th><th>Hand</th><th>Ended</th><th>Points</th><th>Total</th></tr>${rows}</table></div>`;
@@ -638,13 +659,20 @@ function onState(msg){
    the hub passes every message on. */
 const P2P_PREFIX='climbfold-v1-';
 function p2pLobby(){return typeof Peer==='function'?{join:p2pJoin}:null}
-function p2pJoin(name,role){
-  const opts=window.P2P_OPTS||{debug:0}, HUB=P2P_PREFIX+name, isHub=role==='host';
+const P2P_CONFIG={iceServers:[{urls:'stun:stun.l.google.com:19302'},
+  {urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478','turn:eu-0.turn.peerjs.com:3478?transport=tcp','turn:us-0.turn.peerjs.com:3478?transport=tcp'],username:'peerjs',credential:'peerjsp'}]};
+function p2pJoin(name,role,hooks){
+  const opts=window.P2P_OPTS||{debug:0,config:P2P_CONFIG}, HUB=P2P_PREFIX+name, isHub=role==='host';
+  const H=Object.assign({step(){},pending(){}},hooks||{});
   return new Promise((resolve,reject)=>{
-    const topics={},peerFns=[],pres=new Map(),seen=new Map(),conns=new Map();
-    let me=null,up=null,mine={},closed=false,last=[],settled=false,tick=null;
+    const topics={},peerFns=[],pres=new Map(),seen=new Map(),conns=new Map(),pend=new Map();
+    let me=null,up=null,mine={},closed=false,last=[],settled=false,tick=null,found=false,watch=null;
+    H.step('server','wait');
     const peer=isHub?new Peer(HUB,opts):new Peer(opts);
-    const fail=code=>{if(settled)return;settled=true;closed=true;clearInterval(tick);try{peer.destroy()}catch(e){}reject({code})};
+    const srvTo=setTimeout(()=>{H.step('server','fail');fail('server_unreachable')},15000);
+    const fail=code=>{if(settled)return;settled=true;closed=true;clearInterval(tick);clearInterval(watch);clearTimeout(srvTo);try{peer.destroy()}catch(e){}reject({code})};
+    const ice=c=>{try{return c.peerConnection&&c.peerConnection.iceConnectionState||''}catch(e){return''}};
+    const pendList=()=>[...pend.entries()].map(([peer,x])=>({peer,state:x.state}));
     const snap=()=>[...pres.entries()].map(([id,p])=>Object.freeze({peer:id,by:null,isMe:id===me,sameTab:id===me,kind:'viewer',guest:false,presence:Object.freeze({...p}),updatedAt:Date.now()}));
     const notify=()=>{const ps=snap(),a=new Set(last.map(p=>p.peer)),b=new Set(ps.map(p=>p.peer));
       const ch={peers:ps,joined:ps.filter(p=>!a.has(p.peer)),left:last.filter(p=>!b.has(p.peer)),updated:[]};last=ps;
@@ -673,33 +701,50 @@ function p2pJoin(name,role){
     };
     // keep-alive every 2.5 s; anyone silent for 10 s has left
     tick=setInterval(()=>{const now=Date.now();
+      if(isHub){let ch=false;
+        pend.forEach((x,id)=>{if(x.state==='connecting'&&(ice(x.c)==='failed'||now-x.t>30000)){x.state='failed';x.t=now;ch=true}
+          else if(x.state==='failed'&&now-x.t>90000){pend.delete(id);ch=true}});
+        if(ch)H.pending(pendList())}
       if(isHub)conns.forEach((c,id)=>{send(c,{t:'ping'});if(now-(seen.get(id)||now)>10000)drop(id)});
       else if(up){send(up,{t:'ping'});if(now-(seen.get(HUB)||now)>10000){try{up.close()}catch(e){}hostGone()}}},2500);
     addEventListener('pagehide',()=>{room.leave()});
-    peer.on('error',e=>{if(!settled)fail(e.type==='unavailable-id'?'code_taken':e.type==='peer-unavailable'?'no_table':(e.type||'network'))});
+    peer.on('error',e=>{if(settled)return;
+      if(e.type==='unavailable-id')return fail('code_taken');
+      if(e.type==='peer-unavailable'){H.step('table','fail');return fail('no_table')}
+      if(me===null){H.step('server','fail');return fail('server_unreachable')}
+      if(!isHub){H.step(found?'direct':'table','fail');fail(found?'direct_failed':'no_table')}});
     peer.on('disconnected',()=>{if(!closed)try{peer.reconnect()}catch(e){}});
     if(isHub){
-      peer.on('open',id=>{me=id;pres.set(me,{...mine});settled=true;resolve(room)});
+      peer.on('open',id=>{clearTimeout(srvTo);H.step('server','ok');me=id;pres.set(me,{...mine});settled=true;resolve(room)});
       peer.on('connection',c=>{
-        c.on('open',()=>{if(closed){c.close();return}conns.set(c.peer,c);seen.set(c.peer,Date.now());pres.set(c.peer,{});notify();roster()});
+        pend.set(c.peer,{c,state:'connecting',t:Date.now()});H.pending(pendList());
+        const gone=()=>{const x=pend.get(c.peer);if(x&&x.state==='connecting'){x.state='failed';x.t=Date.now();H.pending(pendList())}drop(c.peer)};
+        c.on('open',()=>{pend.delete(c.peer);H.pending(pendList());if(closed){c.close();return}conns.set(c.peer,c);seen.set(c.peer,Date.now());pres.set(c.peer,{});notify();roster()});
         c.on('data',m=>{if(!m||typeof m!=='object'||!conns.has(c.peer))return;seen.set(c.peer,Date.now());
           if(m.t==='presence'&&m.presence&&typeof m.presence==='object'){if(size(m.presence)>4096)return;pres.set(c.peer,m.presence);notify();roster()}
           else if(m.t==='emit'&&typeof m.topic==='string'){if(size(m.data)>4096)return;deliver(m.topic,m.data,c.peer);
             conns.forEach((o,id)=>{if(id!==c.peer)send(o,{t:'emit',topic:m.topic,data:m.data,from:c.peer})})}
           else if(m.t==='bye')drop(c.peer)});
-        c.on('close',()=>drop(c.peer));c.on('error',()=>drop(c.peer));
+        c.on('close',gone);c.on('error',gone);
       });
     }else{
-      peer.on('open',id=>{me=id;
-        const c=peer.connect(HUB,{reliable:true}), to=setTimeout(()=>fail('no_table'),15000);
-        c.on('open',()=>{clearTimeout(to);if(closed){c.close();return}up=c;seen.set(HUB,Date.now());pres.set(me,{...mine});settled=true;resolve(room)});
+      peer.on('open',id=>{clearTimeout(srvTo);H.step('server','ok');H.step('table','wait');me=id;
+        const c=peer.connect(HUB,{reliable:true});let t0=Date.now();
+        // the host's answer arriving means the table exists; then the direct link has to open
+        watch=setInterval(()=>{if(settled){clearInterval(watch);return}
+          const pc=c.peerConnection,st=ice(c);
+          if(!found&&pc&&pc.remoteDescription){found=true;t0=Date.now();H.step('table','ok');H.step('direct','wait')}
+          if(found&&(st==='failed'||Date.now()-t0>25000)){H.step('direct','fail');fail('direct_failed')}
+          else if(!found&&Date.now()-t0>15000){H.step('table','fail');fail('no_table')}},300);
+        c.on('open',()=>{clearInterval(watch);if(closed){c.close();return}H.step('table','ok');H.step('direct','ok');
+          up=c;seen.set(HUB,Date.now());pres.set(me,{...mine});settled=true;resolve(room)});
         c.on('data',m=>{if(!m||typeof m!=='object'||c!==up)return;seen.set(HUB,Date.now());
           if(m.t==='peers'&&Array.isArray(m.list)){pres.clear();
             m.list.forEach(x=>{if(x&&typeof x.peer==='string')pres.set(x.peer,x.presence&&typeof x.presence==='object'?x.presence:{})});
             pres.set(me,{...mine});notify()}
           else if(m.t==='emit'&&typeof m.topic==='string')deliver(m.topic,m.data,typeof m.from==='string'?m.from:HUB);
           else if(m.t==='bye'){try{c.close()}catch(e){}hostGone()}});
-        c.on('close',hostGone);c.on('error',()=>{if(!settled)fail('no_table')});
+        c.on('close',()=>{if(settled)hostGone();else{H.step(found?'direct':'table','fail');fail(found?'direct_failed':'no_table')}});
       });
     }
   });
@@ -710,11 +755,15 @@ function newCode(){const a='abcdefghjkmnpqrstuvwxyz23456789';let s='';for(let i=
 async function enter(code,role){
   if(!NET.lobby)return;
   const name=myName();localSave('mpname',name);
-  if(NET.joining)return;NET.joining=true;
+  if(NET.joining)return;NET.joining=true;let retry=false;
+  clearTimeout(timer);if(S){S.phase='wait';S.result=null;S.lastAct=null;S.dismissed=false}
+  NET.join={role,code,steps:{},err:''};NET.pend=[];NET.hostGone=false;
+  const hooks={step:(k,st)=>{if(NET.join){NET.join.steps[k]=st;render()}},pending:l=>{NET.pend=l;render()}};
   $('mpnote').textContent=role==='host'?'Opening a table…':'Connecting to the table…';$('mphost').disabled=$('mpjoin').disabled=true;
+  render();toTable(true);
   try{
-    const r=await NET.lobby.join('t-'+code,role);
-    $('mpnote').textContent=NOTE;
+    const r=await NET.lobby.join('t-'+code,role,hooks);
+    NET.join=null;$('mpnote').textContent=NOTE;
     NET.room=r;NET.role=role;NET.code=code;NET.name=name;NET.hostGone=false;NET.seq=0;NET.gotSeq=0;NET.turnSeen=-1;NET.hostPeer='';
     r.on('state',onState);r.on('move',onMove);
     r.onPeers(onPeersChange);
@@ -724,11 +773,44 @@ async function enter(code,role){
     if(role==='host'&&S){clearTimeout(timer);S.phase='wait';S.result=null;S.lastAct=null;S.dismissed=false}
     else{clearTimeout(timer);if(S){S.phase='wait';S.result=null;S.lastAct=null;S.dismissed=false}}
     lobbyUI();render();
-  }catch(e){const c=e&&e.code;
-    $('mpnote').textContent=c==='no_table'?'No table with that code. Check the code, and that the host still has the page open.'
-      :c==='code_taken'?'That code is already in use. Press Host a table again.'
-      :'Could not connect ('+(c||'error')+'). Check your internet connection and try again.'}
+  }catch(e){const c=e&&e.code||'error';
+    if(c==='code_taken'&&role==='host')retry=true;
+    else{if(NET.join)NET.join.err=c;$('mpnote').textContent=NOTE;render()}}
   finally{NET.joining=false;$('mphost').disabled=$('mpjoin').disabled=false}
+  if(retry){NET.join=null;enter(newCode(),'host')}
+}
+/* the lobby, drawn on the table while people gather */
+const WHY={server_unreachable:'Couldn’t reach the matchmaking server (PeerJS). This network may block it. Try another network, such as mobile data.',
+  no_table:'There is no open table with this code. Check the code, and that the host still has the page open with the table.',
+  direct_failed:'The table was found, but this device and the host’s can’t connect directly. A strict network (company or school Wi-Fi) usually causes this. Try again with both devices on mobile data or home Wi-Fi.'};
+function lobbyHTML(){
+  const J=NET.join;
+  if(J){
+    const steps=[['server','Reaching the matchmaking server']].concat(J.role==='host'?[]:[['table','Finding table '+J.code.toUpperCase()],['direct','Connecting directly to the host']]);
+    const why=J.err?(WHY[J.err]||'Something went wrong ('+esc(J.err)+'). Try again.'):'';
+    return `<h2>${J.role==='host'?'Opening a table':'Joining table '+esc(J.code.toUpperCase())}</h2>
+      <ul class="steps">${steps.map(([k,t])=>{const st=J.steps[k]||'';return `<li class="${st}">${t}${st==='wait'?'…':''}</li>`}).join('')}</ul>
+      ${why?`<p class="bad">${why}</p><div class="acts"><button class="primary" id="lretry">Try again</button><button id="lbots">Play the bots instead</button></div>`:''}`;
+  }
+  if(NET.hostGone)return `<h2>The host left</h2><p class="kind" style="margin:0">This table has closed.</p><div class="acts"><button class="primary" id="lbots">Play the bots</button></div>`;
+  const ps=people(), host=NET.role==='host', hostP=ps.find(p=>p.role==='host');
+  const order=ps.filter(p=>p.role==='host').concat(ps.filter(p=>p.role!=='host'));
+  let rows=order.map(p=>`<li><span class="dot"></span><b>${esc(p.name)}</b><span class="st">${[p.role==='host'?'host':'joined',p.me?'you':''].filter(Boolean).join(' · ')}</span></li>`).join('');
+  if(host){
+    const known=new Set(ps.map(p=>p.peer));
+    rows+=(NET.pend||[]).filter(x=>!known.has(x.peer)).map(x=>x.state==='failed'
+      ?`<li class="bad"><span class="dot"></span><b>Someone</b><span class="st">couldn’t connect: a network blocks direct connections</span></li>`
+      :`<li class="wait"><span class="dot"></span><b>Someone</b><span class="st">connecting…</span></li>`).join('');
+    const total=+$('nopp').value+1, bots=readCfg().bots;
+    for(let i=0;i<total-ps.length;i++)rows+=`<li class="bot"><span class="dot"></span><b>${NAMES[i]}</b><span class="st">bot · ${esc((BOTS[bots[i]]||BOTS.t8).short)}</span></li>`;
+  }
+  const total=+$('nopp').value+1, over=host&&ps.length>total;
+  return `<div class="lobhead"><h2>Table</h2><span class="lobcode">${esc(NET.code.toUpperCase())}</span></div>
+    <p class="kind" style="margin:0">${host?'Send the invite link. Friends who open it type a name and press Join, and they appear here.':`You’re in. Waiting for ${esc(hostP?hostP.name:'the host')} to start the game.`}</p>
+    <ul class="lob">${rows}</ul>
+    ${over?`<p class="bad">${ps.length} people are here but the table has ${total} seats. Raise “Opponents” in Table setup below.</p>`:''}
+    <div class="acts">${host?'<button class="primary" id="lstart">Start the game</button>':''}<button id="lcopy">Copy invite link</button><button id="lleave">Leave</button></div>
+    <p class="kind" id="llink" style="margin:0;overflow-wrap:anywhere"></p>`;
 }
 async function leave(){
   clearInterval(NET.hb);clearTimeout(timer);
@@ -790,9 +872,15 @@ $('mpcode').addEventListener('keydown',e=>{if(e.key==='Enter')$('mpjoin').click(
 $('mpstart').addEventListener('click',()=>{hostStart();toTable()});
 $('mpleave').addEventListener('click',leave);
 const invite=()=>location.origin+location.pathname+'#'+NET.code.toUpperCase();
-$('mpcopy').addEventListener('click',()=>{const l=invite();
-  const shown=()=>{$('mplink').textContent=l};
-  try{navigator.clipboard.writeText(l).then(()=>{$('mpcopy').textContent='Copied';setTimeout(()=>$('mpcopy').textContent='Copy invite link',1800);shown()},shown)}catch(e){shown()}});
+function copyInvite(btn,out){const l=invite();
+  const shown=()=>{if(out)out.textContent=l};
+  try{navigator.clipboard.writeText(l).then(()=>{btn.textContent='Copied';setTimeout(()=>{btn.textContent='Copy invite link'},1800);shown()},shown)}catch(e){shown()}}
+$('mpcopy').addEventListener('click',()=>copyInvite($('mpcopy'),$('mplink')));
+$('panel').addEventListener('click',e=>{const id=e.target.id;
+  if(id==='lcopy')copyInvite(e.target,$('llink'));
+  else if(id==='lstart')hostStart();
+  else if(id==='lleave'||id==='lbots'){NET.join=null;NET.hostGone=false;leave()}
+  else if(id==='lretry'){const J=NET.join;NET.join=null;enter(J.role==='host'?newCode():J.code,J.role)}});
 $('nopp').addEventListener('change',lobbyUI);
 $('mpname').value=localGet('mpname');
 getRoom().then(r=>{
