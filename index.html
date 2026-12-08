@@ -630,8 +630,8 @@ function animate(i,a){
   const seat=$('seat'+i);
   if(calm()||!seat||a[0]==='fold'||document.hidden)return Promise.resolve();
   if(a[0]==='play'){const r=(seat.querySelector('.backs')||seat).getBoundingClientRect();
-    const {el,an}=throwCard(a[1],{x:r.left+r.width/2,y:r.top+r.height/2},.5,640,true);
-    return settle(an,1200).then(()=>new Promise(r=>setTimeout(r,90))).then(()=>el.remove())}
+    const {el,an}=throwCard(a[1],{x:r.left+r.width/2,y:r.top+r.height/2},.5,800,true);
+    return settle(an,1400).then(()=>new Promise(r=>setTimeout(r,90))).then(()=>el.remove())}
   const sr=seat.getBoundingClientRect(),
         tgt=a[0]==='play'?$('topcard').firstElementChild:document.querySelector('.deck'),
         tr=tgt.getBoundingClientRect();
@@ -660,8 +660,8 @@ function flyMe(a,src){
   if(calm()||document.hidden)return Promise.resolve();
   if(a[0]==='play'&&src){const r=src.getBoundingClientRect(), b=$('topcard').getBoundingClientRect();
     src.style.visibility='hidden';
-    const {el,an}=throwCard(a[1],{x:r.left+r.width/2,y:r.top+r.height/2},r.width/b.width,520,false);
-    return settle(an,1100).then(()=>el.remove())}
+    const {el,an}=throwCard(a[1],{x:r.left+r.width/2,y:r.top+r.height/2},r.width/b.width,650,false);
+    return settle(an,1250).then(()=>el.remove())}
   const top=$('topcard').firstElementChild, deck=document.querySelector('.deck'), hand=$('hand');
   const fromR=(a[0]==='play'?src:deck).getBoundingClientRect(), toR=(a[0]==='play'?top:hand).getBoundingClientRect();
   const w=document.createElement('div');
@@ -724,23 +724,26 @@ function pileHTML(){
   return cards.map((c,k)=>{const t=pileT(base+k);
     return cardHTML(c,'big',`tabindex="-1" ${k===cards.length-1?'aria-label="Top card"':'aria-hidden="true"'}`,`transform:${tilt(t.x,t.y,t.r)}`)}).join('');
 }
-/* A card thrown onto the pile: one spin in the air, rising toward you on the way (bigger, with a
-   longer shadow), landing just short of its spot and sliding into the place it keeps in the pile. */
-function throwCard(c,from,s0,ms,fadeIn){
+/* A relaxed toss onto the pile: the card floats over in a low arc (a little bigger, with a longer
+   shadow, as it rises toward you), turns lazily into its tilt, lands just short of its spot and
+   slides into the place it keeps in the pile. A bot's card turns at most a quarter turn; yours
+   turns only from how it sat in your hand to its tilt on the pile. */
+function throwCard(c,from,s0,ms,fromSeat){
   const box=$('topcard').getBoundingClientRect(), t=pileT(pileN());
   const w=document.createElement('div');w.innerHTML=cardHTML(c,'big');
   const el=w.firstElementChild;el.classList.add('fly');
   Object.assign(el.style,{position:'fixed',left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px'});
   document.body.appendChild(el);
   const dx=from.x-(box.left+box.width/2), dy=from.y-(box.top+box.height/2), d=Math.hypot(dx,dy)||1;
-  const slide=Math.min(16,d*.07), lift=Math.min(28,d*.12), sg=rnd(pileN()*7+(S.round||0)*3)<.5?-1:1;
-  const sx=t.x+dx, sy=t.y+dy, tx=t.x+dx/d*slide, ty=t.y+dy/d*slide, r1=t.r+sg*354, AIR=.7, K=[];
-  for(let k=0;k<=8;k++){const f=k/8, h=Math.sin(Math.PI*f);
-    K.push({offset:f*AIR,transform:tilt(sx+(tx-sx)*f,sy+(ty-sy)*f-lift*h,r1*f,s0+(1-s0)*f+.16*h),
-      boxShadow:`0 ${(2+20*h).toFixed(1)}px ${(6+22*h).toFixed(1)}px rgba(0,0,0,.45)`})}
-  if(fadeIn){K[0].opacity=0;K[1].opacity=1}
-  K[8].easing='cubic-bezier(.15,.7,.3,1)';
-  K.push({offset:1,transform:tilt(t.x,t.y,t.r+sg*360,1),boxShadow:'0 2px 6px rgba(0,0,0,.45)'});
+  const slide=Math.min(14,d*.06), lift=Math.min(18,d*.08), sg=rnd(pileN()*7+(S.round||0)*3)<.5?-1:1;
+  const r0=fromSeat?t.r-sg*(50+40*rnd(pileN()*3+1)):0, r1=r0+(t.r-r0)*.92;   // at most 90 degrees in all
+  const sx=t.x+dx, sy=t.y+dy, tx=t.x+dx/d*slide, ty=t.y+dy/d*slide, AIR=.72, K=[];
+  for(let k=0;k<=8;k++){const f=k/8, h=Math.sin(Math.PI*f), q=f*(1.3-.3*f);   // eases off a little before landing
+    K.push({offset:f*AIR,transform:tilt(sx+(tx-sx)*q,sy+(ty-sy)*q-lift*h,r0+(r1-r0)*q,s0+(1-s0)*q+.07*h),
+      boxShadow:`0 ${(2+12*h).toFixed(1)}px ${(6+14*h).toFixed(1)}px rgba(0,0,0,.45)`})}
+  if(fromSeat){K[0].opacity=0;K[1].opacity=1}
+  K[8].easing='cubic-bezier(.2,.6,.35,1)';
+  K.push({offset:1,transform:tilt(t.x,t.y,t.r,1),boxShadow:'0 2px 6px rgba(0,0,0,.45)'});
   return{el,an:el.animate(K,{duration:ms})};
 }
 const miniHTML=c=>`<span class="mini" style="color:${INK[c]}">${NAME[c]}</span>`;
