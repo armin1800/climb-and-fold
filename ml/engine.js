@@ -1,14 +1,13 @@
 // Game engine for training and testing the ML bot in Node.
-// The rules helpers and every bot are taken from the game page itself, so the
-// model learns against exactly the bots people play against.
+// The rules helpers and every bot are taken from the game's own files (js/rules.js,
+// js/bots.js), so the model learns against exactly the bots people play against.
 const fs = require('fs'), path = require('path');
-// the game page: LAMA_PAGE, else ../index.html (inside the repo), else the local checkout
-const PAGE = process.env.LAMA_PAGE || [path.join(__dirname, '..', 'index.html'), '/home/user/climb-and-fold/index.html'].find(f => fs.existsSync(f));
+// the game's code: CF_ROOT, else the repo this folder sits in, else the local checkout.
+// js/rules.js and js/bots.js hold no page code, so they run in Node as they are.
+const ROOT = process.env.CF_ROOT || [path.join(__dirname, '..'), '/home/user/climb-and-fold'].find(d => fs.existsSync(path.join(d, 'js', 'bots.js')));
 function build() {
-  const html = fs.readFileSync(PAGE, 'utf8');
-  const head = html.slice(html.indexOf('const L=7'), html.indexOf('/* ---------- bots ---------- */')).split('\n')
-    .filter(l => /^const (L|VAL|NAME|nextCard|hv|shuffle|pick|fullDeck|tokenBack)\b/.test(l)).join('\n');
-  const c = html.indexOf('function botMove'), bots = html.slice(html.indexOf('function finish'), html.indexOf('\n}\n', c) + 3);
+  const head = fs.readFileSync(path.join(ROOT, 'js', 'rules.js'), 'utf8');
+  const bots = fs.readFileSync(path.join(ROOT, 'js', 'bots.js'), 'utf8');
   const policy = fs.readFileSync(path.join(__dirname, 'policy.js'), 'utf8');
   // each thread writes its own copy and renames it into place, so threads never read a half-written file
   const out = path.join(__dirname, '_gen.js'), tmp = out + '.' + process.pid + '-' + require('worker_threads').threadId + '.tmp';

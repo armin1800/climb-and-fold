@@ -53,11 +53,11 @@ ML_POOL='{"always":0.5,"t8":1,"watch":1,"counterOwn":1,"counterRel":1.5,"champio
 | File | What it does |
 |---|---|
 | `policy.js` | Features, network and move choice. The same code runs in the page. |
-| `engine.js` | Plays rounds and games in Node, using the rules and bots taken from `../index.html`. |
+| `engine.js` | Plays rounds and games in Node, using the rules and bots from the game's own `../js/rules.js` and `../js/bots.js`. |
 | `train.js` | Training: 3 threads play rounds, the main thread learns. |
 | `eval.js` | Whole games against a full table of each bot, with win rate and fair share. |
 | `export.js` | Packs the weights and checks the packed network still picks the same moves. |
-| `install.js` | Writes the network and weights into `../index.html`. |
+| `install.js` | Writes the network and weights into `../js/ml.js`, and the ML bot's entry into `../js/bots.js`. |
 
 ## Retrain (Node 18 or newer)
 
