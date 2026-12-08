@@ -30,6 +30,24 @@ Whole games (first to 40 points), the ML bot against a full table of one other b
 
 It beats every bot at every table size except the Champion with 3 or 4 players. The Champion simulates 120 futures for each possible move, while the ML bot answers from memory in under a millisecond.
 
+## Longer training (run 2): no gain
+
+A second run tried to close the gap to the Champion at 3 and 4 players. It started from run 1's network and trained for 45 more minutes (2.1 million rounds), with the Champion in 3 seats of 10 instead of 1, more 3 and 4 player tables (20% / 40% / 40%), fewer random moves (6% falling to 2%) and a lower learning rate (0.0002).
+
+Both final networks, packed as in the game, then played 4,000 games per table size against the Champion:
+
+| Table | Run 1 wins | Run 2 wins | Fair share |
+|---|---|---|---|
+| 2 players | 59.5% | 57.8% | 50.5% |
+| 3 players | 32.6% | 33.3% | 34.1% |
+| 4 players | 23.1% | 22.8% | 26.1% |
+
+All differences are within chance (about ±2 points), so the game keeps run 1. Checkpoints every 5 minutes of both runs show the same thing: the network is close to its final strength after 5 minutes, and later training only moves the results by chance. The full learning curve is in [../docs/report.pdf](../docs/report.pdf). Run 2 was started with environment variables that `train.js` reads:
+
+```bash
+ML_POOL='{"always":0.5,"t8":1,"watch":1,"counterOwn":1,"counterRel":1.5,"champion":3,"ml":2}' ML_NDIST='[0.2,0.4,0.4]' ML_EPS0=0.06 ML_EPS1=0.02 ML_LR=2e-4 node ml/train.js 45 ml/runs/r2 ml/model.json
+```
+
 ## Files
 
 | File | What it does |
