@@ -1,0 +1,108 @@
+/* Train the ML bot by playing rounds against the game's bots and against itself.
+   Method: Deep Monte Carlo. The network guesses, for each move, the points it
+   will end the round with (2 players: its points minus the opponent's; 3-4
+   players: its own points). After each round, every move the network made is
+   compared with what really happened, and the network is nudged toward it.
+   Usage: node train.js <minutes> <outdir> [start-weights.json] */
+const {Worker, isMainThread, parentPort, workerData} = require('worker_threads');
+const fs = require('fs'), path = require('path');
+const F = 48, A = 4;
+
+// who sits at the table with the learner, and how often
+const POOL = [['always', 1], ['t8', 1.5], ['watch', 1.5], ['counterOwn', 1.5], ['counterRel', 1.5], ['champion', 1], ['ml', 2]];
+const pickOpp = () => { const tot = POOL.reduce((s, p) => s + p[1], 0); let r = Math.random() * tot; for (const [k, w] of POOL) { if ((r -= w) < 0) return k; } return 't8'; };
+const pickN = () => { const r = Math.random(); return r < .4 ? 2 : r < .7 ? 3 : 4; };
+
+if (!isMainThread) {
+  const {playRound} = require('./engine');
+  let W = null, eps = .15;
+  parentPort.on('message', m => { if (m.W) { W = m.W; eps = m.eps; } });
+  const loop = () => {
+    if (!W) return setTimeout(loop, 50);
+    const xs = [], as = [], ys = []; let rounds = 0; const t = Date.now();
+    while (xs.length < 3000 && Date.now() - t < 2000) {
+      const n = pickN(), me = Math.floor(Math.random() * n);
+      const kinds = Array.from({length: n}, (_, i) => i === me ? 'ml' : pickOpp());
+      const scores = Array.from({length: n}, () => Math.random() < .15 ? 0 : Math.floor(Math.random() * 40));
+      const rec = [];
+      const pts = playRound(kinds, scores, Math.floor(Math.random() * n), W, eps, rec);
+      for (const r of rec) {
+        const y = n === 2 ? -(pts[r.seat] - pts[1 - r.seat]) / 10 : -pts[r.seat] / 10;
+        xs.push(r.x); as.push(r.a); ys.push(y);
+      }
+      rounds++;
+    }
+    const X = new Float32Array(xs.length * F); xs.forEach((x, i) => X.set(x, i * F));
+    parentPort.postMessage({X, a: Uint8Array.from(as), y: Float32Array.from(ys), rounds}, [X.buffer]);
+    setImmediate(loop);
+  };
+  loop();
+} else {
+  const [, , minS, outdir, startW] = process.argv; const MIN = +(minS || 20);
+  fs.mkdirSync(outdir, {recursive: true});
+  const H = 128;
+  const he = (fan, n) => Float32Array.from({length: n}, () => { let u = 0, v = 0; while (!u) u = Math.random(); v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v) * Math.sqrt(2 / fan); });
+  let W;
+  if (startW) W = require('./engine').loadW(startW);
+  else W = {H, w1: he(F, F * H), b1: new Float32Array(H), w2: he(H, H * H), b2: new Float32Array(H), w3: he(H, H * A).map(v => v * .1), b3: new Float32Array(A)};
+  const KEYS = ['w1', 'b1', 'w2', 'b2', 'w3', 'b3'];
+  const M = {}, V = {}, Gr = {}; for (const k of KEYS) { M[k] = new Float32Array(W[k].length); V[k] = new Float32Array(W[k].length); Gr[k] = new Float32Array(W[k].length); }
+  // replay buffer (most recent samples)
+  const CAP = 400000, BX = new Float32Array(CAP * F), BA = new Uint8Array(CAP), BY = new Float32Array(CAP); let bN = 0, bI = 0;
+  let newSamples = 0, rounds = 0, steps = 0, lossAcc = 0, lossN = 0, retAcc = 0, retN = 0;
+  const t0 = Date.now(), minutes = () => (Date.now() - t0) / 60000;
+  const epsNow = () => Math.max(.03, .15 - .12 * minutes() / (MIN * .7));
+  const workers = [];
+  const share = () => { for (const w of workers) w.postMessage({W: {H: W.H, w1: W.w1, b1: W.b1, w2: W.w2, b2: W.b2, w3: W.w3, b3: W.b3}, eps: epsNow()}); };
+  for (let i = 0; i < 3; i++) {
+    const w = new Worker(__filename);
+    w.on('message', m => {
+      const k = m.a.length;
+      for (let i = 0; i < k; i++) { BX.set(m.X.subarray(i * F, i * F + F), bI * F); BA[bI] = m.a[i]; BY[bI] = m.y[i]; bI = (bI + 1) % CAP; if (bN < CAP) bN++; retAcc += m.y[i]; retN++; }
+      newSamples += k; rounds += m.rounds;
+    });
+    workers.push(w);
+  }
+  share();
+  const B = 512; let lr = 5e-4; const b1 = .9, b2 = .999; let tAdam = 0;
+  const h1 = new Float32Array(H), h2 = new Float32Array(H), d2 = new Float32Array(H), d1 = new Float32Array(H);
+  function stepOnce() {
+    for (const k of KEYS) Gr[k].fill(0);
+    let loss = 0;
+    for (let s = 0; s < B; s++) {
+      const j = Math.floor(Math.random() * bN), xo = j * F, a = BA[j], y = BY[j];
+      for (let u = 0; u < H; u++) { let v = W.b1[u]; for (let i = 0; i < F; i++) v += BX[xo + i] * W.w1[i * H + u]; h1[u] = v > 0 ? v : 0; }
+      for (let u = 0; u < H; u++) { let v = W.b2[u]; for (let i = 0; i < H; i++) v += h1[i] * W.w2[i * H + u]; h2[u] = v > 0 ? v : 0; }
+      let q = W.b3[a]; for (let i = 0; i < H; i++) q += h2[i] * W.w3[i * A + a];
+      const e = q - y; loss += e * e; const dq = 2 * e / B;
+      Gr.b3[a] += dq;
+      for (let i = 0; i < H; i++) { Gr.w3[i * A + a] += h2[i] * dq; d2[i] = h2[i] > 0 ? W.w3[i * A + a] * dq : 0; }
+      for (let i = 0; i < H; i++) { let v = 0; const r = i * H; if (h1[i] > 0) { for (let u = 0; u < H; u++) { v += W.w2[r + u] * d2[u]; Gr.w2[r + u] += h1[i] * d2[u]; } } d1[i] = v; }
+      for (let u = 0; u < H; u++) Gr.b2[u] += d2[u];
+      for (let i = 0; i < F; i++) { const xi = BX[xo + i]; if (xi) { const r = i * H; for (let u = 0; u < H; u++) Gr.w1[r + u] += xi * d1[u]; } }
+      for (let u = 0; u < H; u++) Gr.b1[u] += d1[u];
+    }
+    tAdam++;
+    const c1 = 1 - Math.pow(b1, tAdam), c2 = 1 - Math.pow(b2, tAdam);
+    for (const k of KEYS) { const w = W[k], g = Gr[k], m = M[k], v = V[k];
+      for (let i = 0; i < w.length; i++) { m[i] = b1 * m[i] + (1 - b1) * g[i]; v[i] = b2 * v[i] + (1 - b2) * g[i] * g[i]; w[i] -= lr * (m[i] / c1) / (Math.sqrt(v[i] / c2) + 1e-8); } }
+    lossAcc += loss / B; lossN++; steps++;
+  }
+  const {saveW} = require('./engine');
+  let lastShare = Date.now(), lastLog = Date.now(), lastSave = Date.now(), trained = 0;
+  const tick = () => {
+    const tEnd = Date.now() + 200;
+    // about 2 passes over each new sample
+    while (bN > 20000 && trained < newSamples * 2 && Date.now() < tEnd) { stepOnce(); trained += B; }
+    if (minutes() > MIN * .75) lr = 2e-4;
+    if (Date.now() - lastShare > 3000) { share(); lastShare = Date.now(); }
+    if (Date.now() - lastLog > 30000) {
+      console.log(`${minutes().toFixed(1)} min | rounds ${rounds} | samples ${newSamples} | steps ${steps} | loss ${(lossAcc / Math.max(1, lossN)).toFixed(4)} | avg return ${(retAcc / Math.max(1, retN)).toFixed(3)} | eps ${epsNow().toFixed(3)}`);
+      lossAcc = lossN = retAcc = retN = 0; lastLog = Date.now();
+    }
+    if (Date.now() - lastSave > 300000) { saveW(path.join(outdir, `w_${Math.round(minutes())}.json`), W, {steps, rounds}); lastSave = Date.now(); }
+    if (minutes() >= MIN) { saveW(path.join(outdir, 'w_final.json'), W, {steps, rounds}); console.log('done', steps, 'steps', rounds, 'rounds'); workers.forEach(w => w.terminate()); return; }
+    setImmediate(tick);
+  };
+  tick();
+}
