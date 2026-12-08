@@ -20,7 +20,7 @@ function pileHTML(){
   return cards.map((c,k)=>{const t=pileT(base+k);
     return cardHTML(c,'big',`tabindex="-1" ${k===cards.length-1?'aria-label="Top card"':'aria-hidden="true"'}`,`transform:${tilt(t.x,t.y,t.r)}`)}).join('');
 }
-const kindLabel=p=>BOTS[p.kind]?BOTS[p.kind].short:(p.host?'Player · host':'Player');
+const kindLabel=p=>p.left?'Left · Champion plays':BOTS[p.kind]?BOTS[p.kind].short:(p.host?'Player · host':'Player');
 const shortLast=t=>t==='Played'?'':t.startsWith('Drew')?'Drew':t.replace('Folded with ','Folded ');
 const chips=s=>{const k=Math.floor(s/10),w=s%10;return '<span class="chip k"></span>'.repeat(k)+'<span class="chip w"></span>'.repeat(w)};
 /* phones: squeeze a long hand so every card shows, size the table to the screen */
@@ -57,7 +57,7 @@ function render(){
     const st=p.status==='in'?'':`<span class="big">${p.status==='out'?'Out':'Folded'}</span>`;
     const cards=S.cfg.peek&&isBot(p.kind)&&NET.role==='solo'?p.hand.slice().sort((a,b)=>a-b).map(miniHTML).join(''):'<span class="back"></span>'.repeat(p.hand.length);
     const last=p.last?`<span class="last"><span class="lg">${p.last.t}</span><span class="sh">${shortLast(p.last.t)}</span>${p.last.c?miniHTML(p.last.c):''}</span>`:'<span class="last" style="visibility:hidden">–</span>';
-    return `<div class="seat ${p.status!=='in'?p.status:''} ${playing&&S.cur===i?'turn':''}" id="seat${i}"><div class="top"><b>${esc(p.name)}</b>${clockOn()&&S.cur===i?'<span class="clk"></span>':''}<span class="kind">${esc(kindLabel(p))}</span>${st}<span class="score">${p.score} pts</span></div>
+    return `<div class="seat ${p.status!=='in'?p.status:''} ${playing&&S.cur===i?'turn':''}" id="seat${i}"><div class="top"><b>${esc(p.name)}</b>${clockOn()&&S.cur===i?'<span class="clk"></span>':''}<span class="kind${p.left?' leftk':''}">${esc(kindLabel(p))}</span>${st}<span class="score">${p.score} pts</span></div>
       <div class="row2"><span class="backs">${cards}</span><span class="kind">${p.hand.length}</span>${last}<span class="chips">${chips(p.score)}</span></div></div>`}).join('');
   $('deckn').innerHTML=`${S.deck.length} cards${S.anyFolded?'<span class="sr"> · drawing closed</span>':''}`;
   document.querySelector('.deck').classList.toggle('closed',!!S.anyFolded);

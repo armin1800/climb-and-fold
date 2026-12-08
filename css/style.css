@@ -336,3 +336,5 @@ p.bad{color:#ffb4a9;margin:0}
 @media(max-width:640px) and (min-height:640px){.hand{--cw:68px;--ch:96px;--cf:40px;--cw2:80px;--ch2:112px;--cf2:47px}}
 @media(max-width:360px){.hand{--cw:54px;--ch:78px;--cf:32px;--cw2:64px;--ch2:90px;--cf2:38px}}
 @media(orientation:landscape) and (max-height:520px){.hand{--cw:58px;--ch:82px;--cf:34px;--cw2:66px;--ch2:93px;--cf2:39px;min-height:calc(var(--ch2) + 12px)}.seat .row2{min-height:32px}.me{padding:3px 6px 4px}}
+/* a player who left: the Champion plays their seat */
+.seat .kind.leftk{color:#ff9b8f;font-weight:600}

@@ -7,7 +7,7 @@ function queueShare(){if(NET.shareQ)return;NET.shareQ=true;setTimeout(()=>{NET.s
 // the table as one guest may see it: their own cards, and only the number of everyone else's (shown as 0s)
 function pub(forPeer){
   return{seq:++NET.seq,turn:S.turn,lastAct:S.lastAct,
-    players:S.players.map(p=>({name:p.name,kind:p.kind,peer:p.peer||'',host:!!p.host,hand:p.peer&&p.peer===forPeer?p.hand:p.hand.map(()=>0),status:p.status,score:p.score,draws:p.draws,last:p.last||null})),
+    players:S.players.map(p=>({name:p.name,kind:p.kind,peer:p.peer||'',host:!!p.host,left:!!p.left,hand:p.peer&&p.peer===forPeer?p.hand:p.hand.map(()=>0),status:p.status,score:p.score,draws:p.draws,last:p.last||null})),
     top:S.top,played:S.played.slice(-6),nPlayed:S.played.length,deckN:S.deck.length,anyFolded:S.anyFolded,cur:S.cur,starter:S.starter,round:S.round,phase:S.phase,
     result:S.result,log:S.log.slice(0,12),clock:+(S.cfg.clock||0),left:S.deadline&&S.phase==='play'?Math.max(0,S.deadline-Date.now()):null};
 }
@@ -55,7 +55,7 @@ function cleanState(d){
     return null};
   const move=x=>Array.isArray(x)&&['play','draw','fold'].includes(x[0])?(x[0]==='play'?['play',int(x[1],1,7,1)]:[x[0]]):null;
   const players=d.players.map(p=>{p=p&&typeof p==='object'?p:{};
-    return{name:String(p.name||'Player').slice(0,24),kind:String(p.kind||''),peer:String(p.peer||'').slice(0,80),host:!!p.host,
+    return{name:String(p.name||'Player').slice(0,24),kind:String(p.kind||''),peer:String(p.peer||'').slice(0,80),host:!!p.host,left:!!p.left,
       hand:Array.isArray(p.hand)?p.hand.slice(0,56).map(card):[],status:['in','out','folded'].includes(p.status)?p.status:'in',
       score:int(p.score,0,999,0),draws:int(p.draws,0,56,0),last:last(p.last)}});
   const la=d.lastAct&&typeof d.lastAct==='object'?{n:int(d.lastAct.n,0,1e9,0),seat:int(d.lastAct.seat,0,n-1,0),a:move(d.lastAct.a)}:null;

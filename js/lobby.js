@@ -82,7 +82,8 @@ function onPeersChange(ch){
   if(NET.role==='host'){
     if(ch.joined.length)share();
     if(S&&S.players)ch.left.forEach(p=>{const i=S.players.findIndex(q=>q.kind==='remote'&&q.peer===p.peer);
-      if(i>=0){S.players[i].kind='t8';S.players[i].name+=' (bot)';log(`${S.players[i].name.replace(' (bot)','')} left. A Threshold 8 bot takes over.`,'sys');step()}});
+      // whoever closes the page or loses the connection: their seat says so and the Champion plays it
+      if(i>=0){const q=S.players[i];q.kind='champion';q.left=true;log(`${q.name} left. The Champion plays for them.`,'sys');step()}});
   }
   if(NET.role==='client'){
     const host=ch.peers.find(p=>p.presence&&p.presence.role==='host');
