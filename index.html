@@ -269,6 +269,10 @@ p.bad{color:#ffb4a9;margin:0}
   .panel.intro .acts.go button{min-height:46px;padding:0 16px;min-width:0;width:100%}
   .panel.intro .sub{font-size:14px}
   .panel.intro .acts{flex-wrap:nowrap;gap:8px}.panel.intro .acts button{flex:1;padding:0 10px}}
+/* ---- the played pile: the last few cards, stacked as they landed ---- */
+#topcard{display:grid;margin:14px 26px 20px}
+#topcard>.card{grid-area:1/1;box-shadow:0 2px 6px rgba(0,0,0,.45)}
+#topcard>.card:nth-last-child(2){filter:brightness(.95)}#topcard>.card:nth-last-child(3){filter:brightness(.9)}#topcard>.card:nth-last-child(n+4){filter:brightness(.85)}
 /* ---- pause ---- */
 #pauseb{display:inline-flex;align-items:center;gap:8px}.hbtns{display:flex;gap:8px;align-self:center}#pauseb[hidden]{display:none}
 .ico{width:14px;height:14px;fill:currentColor;flex:none}
@@ -625,6 +629,9 @@ const settle=(an,ms)=>new Promise(r=>{const t=setTimeout(r,ms);an.finished.then(
 function animate(i,a){
   const seat=$('seat'+i);
   if(calm()||!seat||a[0]==='fold'||document.hidden)return Promise.resolve();
+  if(a[0]==='play'){const r=(seat.querySelector('.backs')||seat).getBoundingClientRect();
+    const {el,an}=throwCard(a[1],{x:r.left+r.width/2,y:r.top+r.height/2},.5,640,true);
+    return settle(an,1200).then(()=>new Promise(r=>setTimeout(r,90))).then(()=>el.remove())}
   const sr=seat.getBoundingClientRect(),
         tgt=a[0]==='play'?$('topcard').firstElementChild:document.querySelector('.deck'),
         tr=tgt.getBoundingClientRect();
@@ -651,6 +658,10 @@ function moveOnce(i,a){
 let busy=false, flying=null, flight=0;   // flying: the card you just played, while it is in the air
 function flyMe(a,src){
   if(calm()||document.hidden)return Promise.resolve();
+  if(a[0]==='play'&&src){const r=src.getBoundingClientRect(), b=$('topcard').getBoundingClientRect();
+    src.style.visibility='hidden';
+    const {el,an}=throwCard(a[1],{x:r.left+r.width/2,y:r.top+r.height/2},r.width/b.width,520,false);
+    return settle(an,1100).then(()=>el.remove())}
   const top=$('topcard').firstElementChild, deck=document.querySelector('.deck'), hand=$('hand');
   const fromR=(a[0]==='play'?src:deck).getBoundingClientRect(), toR=(a[0]==='play'?top:hand).getBoundingClientRect();
   const w=document.createElement('div');
@@ -692,7 +703,46 @@ function endRound(ender){
 /* ---------- rendering ---------- */
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DRAGON='<svg class="dragon" viewBox="-3 -1 107 114" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round"><path d="M45 56 L41 17 L57 4 Q54 17 63 22 Q52 29 57 41 Q48 45 49 58Z" fill="#2c8a7e" stroke="#14504c" stroke-width="1.3"/><path d="M41 17 L50 31 M57 4 L52 31 M63 22 L53 35" fill="none" stroke="#14504c" stroke-width="1"/><path d="M51 58 L68 21 L97 16 Q87 29 99 39 Q86 45 93 57 Q80 57 78 66 Q66 63 57 67Z" fill="#6cc0a4" stroke="#14504c" stroke-width="1.3"/><path d="M57 62 Q74 52 86 41 Q74 40 70 32Z" fill="#a9dcb5" opacity=".7"/><path d="M68 21 L97 16 M68 21 L99 39 M68 21 L93 57 M68 21 L78 66" fill="none" stroke="#14504c" stroke-width="1.2"/><path d="M97 16 l3 -3 M99 39 l3 0 M93 57 l2 3 M78 66 l0 3 M68 21 l-1 -4" stroke="#e2b88a" stroke-width="1.6"/><path d="M58 90 C52 101 38 104 28 98" fill="none" stroke="#14504c" stroke-width="9"/><path d="M28 98 C20 93 15 86 13 78" fill="none" stroke="#14504c" stroke-width="6"/><path d="M58 90 C52 101 38 104 28 98" fill="none" stroke="#258f86" stroke-width="7"/><path d="M28 98 C20 93 15 86 13 78" fill="none" stroke="#258f86" stroke-width="4"/><path d="M14 81 L5 63 L19 72Z" fill="#258f86" stroke="#14504c" stroke-width="1.2"/><path d="M27 38 C33 50 40 58 50 63 C60 68 63 80 58 90" fill="none" stroke="#14504c" stroke-width="14"/><path d="M27 38 C33 50 40 58 50 63 C60 68 63 80 58 90" fill="none" stroke="#2a9d93" stroke-width="12"/><path d="M24 41 C30 53 37 61 47 66 C56 71 59 81 55 90" fill="none" stroke="#e0b27a" stroke-width="4.5" stroke-dasharray="2.6 1.1" stroke-linecap="butt"/><path d="M30 35 C36 47 43 55 53 60 C63 65 66 78 61 89" fill="none" stroke="#1b6e68" stroke-width="1" stroke-dasharray="1 1.8"/><path d="M32 34 C38 45 45 53 55 58 C66 64 68 78 63 89" fill="none" stroke="#e8c9a0" stroke-width="2.6" stroke-dasharray=".1 4.2"/><path d="M40 62 Q33 67 35 74" fill="none" stroke="#14504c" stroke-width="5.5"/><path d="M40 62 Q33 67 35 74" fill="none" stroke="#2a9d93" stroke-width="3.8"/><path d="M35 74 l-3 2 M35 74 l0 3.5 M35 74 l3 2" stroke="#e2b88a" stroke-width="1.3"/><path d="M60 84 Q68 91 64 98" fill="none" stroke="#14504c" stroke-width="6.5"/><path d="M60 84 Q68 91 64 98" fill="none" stroke="#2a9d93" stroke-width="4.8"/><path d="M64 98 l-3 2 M64 98 l0 3.5 M64 98 l3 2" stroke="#e2b88a" stroke-width="1.3"/><path d="M30 26 Q36 12 45 5 Q39 18 34 28Z M26 26 Q27 14 32 7 Q30 18 29 27Z" fill="#f0dcb8" stroke="#8a6a44" stroke-width=".8"/><path d="M36 31 Q31 22 22 25 Q14 27 6 32 Q5 36 9 37 L18 38 Q25 43 33 40Z" fill="#2a9d93" stroke="#14504c" stroke-width="1.3"/><path d="M9 36 L21 37" stroke="#14504c" stroke-width="1"/><ellipse cx="22" cy="30" rx="2.2" ry="1.6" fill="#ffd24a"/><path d="M22 28.8 L22 31.2" stroke="#1b2430" stroke-width=".9"/><path d="M16 28 Q19 26 24 27" fill="none" stroke="#14504c" stroke-width="1"/></svg>';
-const cardHTML=(c,cls,extra)=>`<button class="card ${cls||''}" data-n="${NAME[c]}" style="--c:${INK[c]}" ${extra||''} ${c===L?'aria-label="Lama card"':''}>${c===L?DRAGON:NAME[c]}</button>`;
+const cardHTML=(c,cls,extra,st)=>`<button class="card ${cls||''}" data-n="${NAME[c]}" style="--c:${INK[c]};${st||''}" ${extra||''} ${c===L?'aria-label="Lama card"':''}>${c===L?DRAGON:NAME[c]}</button>`;
+/* ---------- the played pile ----------
+   Each card keeps the tilt and offset it landed with. They come from the round and the card's place
+   in the pile, so redrawing never moves a card, and every card lands at least 12 degrees off the one
+   below it, so the corners of the cards underneath stay in view. */
+const rnd=s=>{const x=Math.sin(s*127.1+311.7)*43758.5453;return x-Math.floor(x)};
+function pileT(i){
+  let r=0,x=0,s=0;
+  for(let j=0;j<=i;j++){s=(S.round||0)*977+j*31;
+    if(!j){r=(rnd(s)-.5)*16;x=(rnd(s+1)-.5)*10;continue}
+    const dir=r>8?-1:r<-8?1:rnd(s+5)<.5?-1:1;r+=dir*(12+6*rnd(s));          // at most 26 degrees either way
+    const dx=x>6?-1:x<-6?1:dir;x+=dx*(5+7*rnd(s+1))}                         // and at most 18 px sideways
+  return{r,x,y:(rnd(s+2)-.5)*14};
+}
+const pileN=()=>S.playedN!=null?S.playedN:S.played.length;   // cards played this round (guests get only the last few)
+const tilt=(x,y,r,k)=>`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${r.toFixed(1)}deg)${k!=null?` scale(${k.toFixed(3)})`:''}`;
+function pileHTML(){
+  const cards=(S.played.length?S.played:[S.top]).slice(-6), base=Math.max(pileN(),cards.length)-cards.length;
+  return cards.map((c,k)=>{const t=pileT(base+k);
+    return cardHTML(c,'big',`tabindex="-1" ${k===cards.length-1?'aria-label="Top card"':'aria-hidden="true"'}`,`transform:${tilt(t.x,t.y,t.r)}`)}).join('');
+}
+/* A card thrown onto the pile: one spin in the air, rising toward you on the way (bigger, with a
+   longer shadow), landing just short of its spot and sliding into the place it keeps in the pile. */
+function throwCard(c,from,s0,ms,fadeIn){
+  const box=$('topcard').getBoundingClientRect(), t=pileT(pileN());
+  const w=document.createElement('div');w.innerHTML=cardHTML(c,'big');
+  const el=w.firstElementChild;el.classList.add('fly');
+  Object.assign(el.style,{position:'fixed',left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px'});
+  document.body.appendChild(el);
+  const dx=from.x-(box.left+box.width/2), dy=from.y-(box.top+box.height/2), d=Math.hypot(dx,dy)||1;
+  const slide=Math.min(16,d*.07), lift=Math.min(28,d*.12), sg=rnd(pileN()*7+(S.round||0)*3)<.5?-1:1;
+  const sx=t.x+dx, sy=t.y+dy, tx=t.x+dx/d*slide, ty=t.y+dy/d*slide, r1=t.r+sg*354, AIR=.7, K=[];
+  for(let k=0;k<=8;k++){const f=k/8, h=Math.sin(Math.PI*f);
+    K.push({offset:f*AIR,transform:tilt(sx+(tx-sx)*f,sy+(ty-sy)*f-lift*h,r1*f,s0+(1-s0)*f+.16*h),
+      boxShadow:`0 ${(2+20*h).toFixed(1)}px ${(6+22*h).toFixed(1)}px rgba(0,0,0,.45)`})}
+  if(fadeIn){K[0].opacity=0;K[1].opacity=1}
+  K[8].easing='cubic-bezier(.15,.7,.3,1)';
+  K.push({offset:1,transform:tilt(t.x,t.y,t.r+sg*360,1),boxShadow:'0 2px 6px rgba(0,0,0,.45)'});
+  return{el,an:el.animate(K,{duration:ms})};
+}
 const miniHTML=c=>`<span class="mini" style="color:${INK[c]}">${NAME[c]}</span>`;
 const kindLabel=p=>BOTS[p.kind]?BOTS[p.kind].short:(p.host?'Player · host':'Player');
 const shortLast=t=>t==='Played'?'':t.startsWith('Drew')?'Drew':t.replace('Folded with ','Folded ');
@@ -734,7 +784,7 @@ function render(){
       <div class="row2"><span class="backs">${cards}</span><span class="kind">${p.hand.length}</span>${last}<span class="chips">${chips(p.score)}</span></div></div>`}).join('');
   $('deckn').textContent=`${S.deck.length} cards${S.anyFolded?' · drawing closed':''}`;
   clockTick();
-  $('topcard').innerHTML=cardHTML(S.top,'big','tabindex="-1" aria-label="Top card"');
+  $('topcard').innerHTML=pileHTML();
   const me=S.players[ME]||{hand:[],score:0,status:'out'}, myTurn=playing&&S.cur===ME&&me.status==='in'&&!busy;
   const nx=nextCard(S.top), legal=new Set(me.hand.filter(c=>c===S.top||c===nx));
   let hide=busy?flying:null;   // keep the card you played out of your hand until the move is done
@@ -833,7 +883,7 @@ function queueShare(){if(NET.shareQ)return;NET.shareQ=true;setTimeout(()=>{NET.s
 function pub(forPeer){
   return{seq:++NET.seq,turn:S.turn,lastAct:S.lastAct,
     players:S.players.map(p=>({name:p.name,kind:p.kind,peer:p.peer||'',host:!!p.host,hand:p.peer&&p.peer===forPeer?p.hand:p.hand.map(()=>0),status:p.status,score:p.score,draws:p.draws,last:p.last||null})),
-    top:S.top,deckN:S.deck.length,anyFolded:S.anyFolded,cur:S.cur,starter:S.starter,round:S.round,phase:S.phase,
+    top:S.top,played:S.played.slice(-6),nPlayed:S.played.length,deckN:S.deck.length,anyFolded:S.anyFolded,cur:S.cur,starter:S.starter,round:S.round,phase:S.phase,
     result:S.result,log:S.log.slice(0,12),clock:+(S.cfg.clock||0),left:S.deadline&&S.phase==='play'?Math.max(0,S.deadline-Date.now()):null};
 }
 function share(){
@@ -887,7 +937,8 @@ function cleanState(d){
   const res=d.result&&typeof d.result==='object'&&Array.isArray(d.result.rows)?{ender:d.result.ender==null?null:int(d.result.ender,0,n-1,null),
     rows:d.result.rows.slice(0,4).map(r=>{r=r&&typeof r==='object'?r:{};return{name:String(r.name||'').slice(0,24),hand:Array.isArray(r.hand)?r.hand.slice(0,56).map(card).filter(Boolean):[],
       pts:int(r.pts,0,999,0),back:int(r.back,0,10,0),total:int(r.total,0,999,0),status:String(r.status||'').slice(0,20)}})}:null;
-  return{seq:int(d.seq,0,1e15,0),turn:int(d.turn,0,1e9,0),lastAct:la,players,top:int(d.top,1,7,1),deckN:int(d.deckN,0,56,0),anyFolded:!!d.anyFolded,
+  return{seq:int(d.seq,0,1e15,0),turn:int(d.turn,0,1e9,0),lastAct:la,players,top:int(d.top,1,7,1),
+    played:Array.isArray(d.played)?d.played.slice(-6).map(c=>int(c,1,7,1)):[],nPlayed:int(d.nPlayed,0,99,0),deckN:int(d.deckN,0,56,0),anyFolded:!!d.anyFolded,
     cur:int(d.cur,0,n-1,0),starter:int(d.starter,0,n-1,0),round:int(d.round,0,9999,0),phase:['wait','play','roundEnd','over'].includes(d.phase)?d.phase:'wait',result:res,
     log:Array.isArray(d.log)?d.log.slice(0,12).filter(e=>e&&typeof e.t==='string').map(e=>({t:e.t.slice(0,200),cls:e.cls==='sys'?'sys':'',s:int(e.s,-1,3,-1)})):[],
     clock:int(d.clock,0,60,0),left:typeof d.left==='number'?int(d.left,0,60000,0):null};
@@ -907,7 +958,7 @@ function onState(msg){
     NET.turnSeen=d.turn;ME=newMe;
     const dl=typeof d.left==='number'?rcv+d.left:null;
     const keepDl=S&&S.deadline&&dl&&S.turn===d.turn&&S.cur===d.cur&&Math.abs(S.deadline-dl)<1500?S.deadline:dl;
-    S={cfg:{peek:false,speed:650,clock:+d.clock||0},deadline:keepDl,players:d.players,deck:new Array(d.deckN||0),top:d.top,played:[],anyFolded:d.anyFolded,cur:d.cur,
+    S={cfg:{peek:false,speed:650,clock:+d.clock||0},deadline:keepDl,players:d.players,deck:new Array(d.deckN||0),top:d.top,played:d.played,playedN:d.nPlayed,anyFolded:d.anyFolded,cur:d.cur,
        starter:d.starter,round:d.round,phase:d.phase,result:d.result,log:d.log||[],turn:d.turn,lastAct:d.lastAct};
     lobbyUI();render();
     if(la&&fresh&&la.a&&la.a[0]==='fold'&&la.seat!==ME)pulse(la.seat);
