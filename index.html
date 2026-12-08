@@ -139,6 +139,18 @@ input[type=text],input:not([type]){font:16px Inter,sans-serif;min-height:44px;bo
 .lob .wait .dot{background:var(--gold);animation:blink 1s infinite}
 .lob .bad .dot{background:var(--red)}.lob .bad .st{color:#ffb4a9}
 .lob .bot .dot{background:#6d86a3}.lob .bot b{color:var(--mute)}
+/* the host's bot controls in the lobby: a type menu, a small red × to remove, and "+ Add bot" */
+.lob .bot{gap:8px;padding-right:6px}
+.lob .bot .st{margin-left:auto}
+.lob .lbtype{min-height:32px;padding:0 28px 0 10px;font-size:14px;border-radius:8px;background-color:#173d63;max-width:18em;min-width:0;flex:0 1 auto}
+.lob .lbx{flex:none;width:30px;height:30px;min-height:30px;padding:0;border-radius:8px;border:0;background:transparent;color:#ff6b5b;font:700 22px/1 Inter,sans-serif;display:grid;place-items:center}
+.lob .lbx:hover{background:rgba(255,107,91,.16)}.lob .lbx:focus-visible{outline:2px solid #ff6b5b;outline-offset:1px}
+.lob .lbadd{background:none;padding:0;min-height:0}
+.lob #laddbot{min-height:36px;padding:0 12px;border:1px dashed #3d5f84;background:transparent;color:var(--gold);font-weight:700;width:100%;text-align:left}
+.lob #laddbot:hover{background:rgba(255,201,74,.08)}
+.lob .bot b{flex:none}
+.panel .lacts{flex-wrap:wrap}.panel .lacts button{white-space:nowrap;flex:1 1 auto}
+@media(max-width:640px){.lob .bot .st{display:none}.lob .bot .lbtype{margin-left:auto;flex:1 1 auto;max-width:none}}
 .steps li{position:relative;padding-left:28px;color:var(--mute)}
 .steps li::before{content:'';position:absolute;left:3px;top:.35em;width:13px;height:13px;border-radius:50%;border:2px solid #6d86a3}
 .steps li.ok,.steps li.wait{color:var(--ink)}
@@ -398,6 +410,7 @@ const BOTS={
   t8:{label:'Threshold 8',short:'Threshold 8',desc:'Plays whenever it can. When stuck, folds if its hand is worth 8 points or less, otherwise draws. Simple and solid.'},
   always:{label:'Always play',short:'Always play',desc:'Plays whenever it can, otherwise draws. Only folds when drawing is impossible. The easiest opponent.'}};
 const NAMES=['Ada','Bruno','Cleo'];
+let BOTN=NAMES.slice();   // the bots' names in seat order: a removed bot's name moves to the back, so the others keep theirs
 const $=id=>document.getElementById(id);
 const nextCard=c=>c===L?1:c+1;
 const hv=h=>[...new Set(h)].reduce((a,c)=>a+VAL[c],0);
@@ -557,7 +570,7 @@ function log(t,cls,seat){S.log.unshift({t,cls:cls||'',s:seat==null?-1:seat});S.l
 const their=i=>(NET.role==='solo'&&i===0)?'your':'their';
 function newGame(cfg,wait){
   clearTimeout(timer);clearTimeout(clockT);busy=false;flying=null;flight++;
-  const players=cfg.seats||[{name:'You',kind:'human'}].concat(cfg.bots.map((k,i)=>({name:NAMES[i],kind:k})));
+  const players=cfg.seats||[{name:'You',kind:'human'}].concat(cfg.bots.map((k,i)=>({name:(cfg.names&&cfg.names[i])||NAMES[i],kind:k})));
   ME=0;
   S={cfg,players:players.map(p=>({...p,hand:[],status:'in',score:0,draws:0})),deck:[],top:1,played:[],
      anyFolded:false,cur:0,starter:0,round:0,phase:wait?'wait':'play',log:[],result:null,turn:0,lastAct:null};
@@ -573,7 +586,7 @@ function introHTML(){
     <p class="sub">Type your name and press Join. The host starts the game once everyone is in.</p>
     <div class="irow"><input id="iname" maxlength="16" autocomplete="nickname" placeholder="Your name" aria-label="Your name" value="${esc(localGet('mpname'))}"><button class="primary" id="ijoin">Join table ${esc(inv.toUpperCase())}</button></div>
     <div class="acts"><button id="sgo">Play the bots instead</button></div>`;
-  const rows=`<li><span class="dot"></span><b>You</b></li>`+c.bots.map((k,i)=>`<li class="bot"><span class="dot"></span><b>${NAMES[i]}</b><span class="st">bot · ${esc(BOTS[k].short)}</span></li>`).join('');
+  const rows=`<li><span class="dot"></span><b>You</b></li>`+c.bots.map((k,i)=>`<li class="bot"><span class="dot"></span><b>${esc((c.names&&c.names[i])||NAMES[i])}</b><span class="st">bot · ${esc(BOTS[k].short)}</span></li>`).join('');
   return `<h2>Ready to play?</h2>
     <ul class="lob">${rows}</ul>
     <p class="sub">${clk}. Change the bots and the clock in Table setup.</p>
@@ -932,14 +945,22 @@ function render(){
 /* ---------- setup ---------- */
 function botSelects(saved){
   const n=+$('nopp').value, base=['counterRel','t8','watch'], def=base.map((k,i)=>saved&&saved[i]||k);
-  $('botsel').innerHTML=Array.from({length:n},(_,i)=>`<div class="row"><label for="b${i}">${NAMES[i]}</label><select id="b${i}">${
+  $('botsel').innerHTML=Array.from({length:n},(_,i)=>`<div class="row"><label for="b${i}">${BOTN[i]}</label><select id="b${i}">${
     Object.entries(BOTS).map(([k,b])=>`<option value="${k}" ${def[i]===k?'selected':''}>${b.label}</option>`).join('')}</select><p class="bdesc" id="d${i}"></p></div>`).join('');
   descs();
 }
 function descs(){document.querySelectorAll('#botsel select').forEach((s,i)=>{$('d'+i).textContent=BOTS[s.value].desc})}
 function readCfg(){const n=+$('nopp').value;
-  return{bots:Array.from({length:n},(_,i)=>$('b'+i).value),speed:$('speed').value,peek:$('peek').checked,clock:+$('tclock').value}}
-$('nopp').addEventListener('change',()=>botSelects(S&&S.cfg.bots));
+  return{bots:Array.from({length:n},(_,i)=>$('b'+i).value),names:BOTN.slice(0,n),speed:$('speed').value,peek:$('peek').checked,clock:+$('tclock').value}}
+// the bots as the selects in Table setup have them now (a new seat gets the usual pick)
+const curBots=()=>Array.from({length:+$('nopp').value},(_,i)=>$('b'+i)?$('b'+i).value:'');
+function useNames(ns){if(Array.isArray(ns))BOTN=ns.concat(NAMES.filter(n=>!ns.includes(n))).slice(0,NAMES.length)}
+/* adding, removing and changing bots from the table (the hosting lobby): Table setup follows */
+function setBots(types){$('nopp').value=String(types.length);botSelects(types);if(ready())idle();lobbyUI();render()}
+function addBot(){const t=curBots();if(t.length>=NAMES.length)return;t.push('');setBots(t)}
+function removeBot(k){const t=curBots();if(t.length<2||k<0||k>=t.length)return;t.splice(k,1);BOTN.push(BOTN.splice(k,1)[0]);setBots(t)}
+function setBotType(k,v){const sel=$('b'+k);if(!sel||!BOTS[v])return;sel.value=v;descs();lobbyUI();render()}
+$('nopp').addEventListener('change',()=>botSelects(curBots()));
 $('botsel').addEventListener('change',descs);
 $('start').addEventListener('click',()=>{if(NET.role==='solo')newGame(readCfg());else if(NET.role==='host')hostStart();toTable()});
 $('pauseb').addEventListener('click',()=>{if(S&&S.paused)resumeGame();else pauseGame()});
@@ -1198,15 +1219,19 @@ function lobbyHTML(){
     rows+=(NET.pend||[]).filter(x=>!known.has(x.peer)).map(x=>x.state==='failed'
       ?`<li class="bad"><span class="dot"></span><b>Someone</b><span class="st">couldn’t connect: a network blocks direct connections</span></li>`
       :`<li class="wait"><span class="dot"></span><b>Someone</b><span class="st">connecting…</span></li>`).join('');
-    const total=+$('nopp').value+1, bots=readCfg().bots;
-    for(let i=0;i<total-ps.length;i++)rows+=`<li class="bot"><span class="dot"></span><b>${NAMES[i]}</b><span class="st">bot · ${esc((BOTS[bots[i]]||BOTS.t8).short)}</span></li>`;
+    // the bots filling the empty seats: pick each one's type, remove it (×), or add one
+    const n=+$('nopp').value, bots=readCfg().bots;
+    for(let i=0;i<n+1-ps.length;i++)rows+=`<li class="bot"><span class="dot"></span><b>${esc(BOTN[i])}</b><span class="st">bot</span>
+      <select class="lbtype" data-i="${i}" aria-label="${esc(BOTN[i])}: type of bot">${Object.entries(BOTS).map(([k,b])=>`<option value="${k}"${bots[i]===k?' selected':''}>${esc(b.short)}</option>`).join('')}</select>
+      ${n>1?`<button class="lbx" data-i="${i}" aria-label="Remove ${esc(BOTN[i])}" title="Remove ${esc(BOTN[i])}">×</button>`:'<span class="lbx" aria-hidden="true"></span>'}</li>`;
+    if(n<NAMES.length)rows+=`<li class="lbadd"><button id="laddbot">+ Add bot</button></li>`;
   }
   const total=+$('nopp').value+1, over=host&&ps.length>total;
   return `<div class="lobhead"><h2>Table</h2><span class="lobcode">${esc(NET.code.toUpperCase())}</span></div>
     <p class="kind" style="margin:0">${host?'Send the invite link. Friends who open it type a name and press Join, and they appear here.':`You’re in. Waiting for ${esc(hostP?hostP.name:'the host')} to start the game.`}</p>
     <ul class="lob">${rows}</ul>
-    ${over?`<p class="bad">${ps.length} people are here but the table has ${total} seats. Raise “Opponents” in Table setup below.</p>`:''}
-    <div class="acts">${host?'<button class="primary" id="lstart">Start the game</button>':''}<button id="lcopy">Copy invite link</button><button id="lleave">Leave</button></div>
+    ${over?`<p class="bad">${ps.length} people are here but the table has ${total} seats.${total<NAMES.length+1?' Press “Add bot” to add a seat: the people here take seats before bots do.':' 4 is the most a table holds.'}</p>`:''}
+    <div class="acts lacts">${host?'<button class="primary" id="lstart">Start the game</button>':''}<button id="lcopy">Copy invite link</button><button id="lleave">Leave</button></div>
     <p class="kind" id="llink" style="margin:0;overflow-wrap:anywhere"></p>`;
 }
 async function leave(play){
@@ -1241,7 +1266,7 @@ function hostStart(){
   const cfg=readCfg();cfg.peek=false;
   const seats=[{name:NET.name,kind:'human',host:true,peer:NET.myPeer}]
     .concat(guests.map(g=>({name:g.name,kind:'remote',peer:g.peer})));
-  for(let i=0;seats.length<total;i++)seats.push({name:NAMES[i]+' (bot)',kind:cfg.bots[i]||'t8'});
+  for(let i=0;seats.length<total;i++)seats.push({name:((cfg.names&&cfg.names[i])||NAMES[i])+' (bot)',kind:cfg.bots[i]||'t8'});
   cfg.seats=seats;
   newGame(cfg);
   lobbyUI();
@@ -1258,7 +1283,7 @@ function lobbyUI(){
   $('mpstart').hidden=NET.role!=='host';$('mpstart').textContent=S&&S.round&&NET.role==='host'&&S.players.some(p=>p.kind==='remote')?'Start a new game':'Start the game';
   const total=+$('nopp').value+1, humans=ps.filter(p=>p.role==='host'||p.role==='guest').length;
   $('mphint').textContent=NET.role==='host'
-    ?`Send friends the invite link, or have them open this page, type ${NET.code.toUpperCase()} and press Join. ${humans} of ${total} seats are taken by people; bots from Table setup fill the rest.`
+    ?`Send friends the invite link, or have them open this page, type ${NET.code.toUpperCase()} and press Join. ${humans} of ${total} seats are taken by people; bots fill the rest (add, remove or change them on the table).`
     :(NET.hostGone?'The host left the table.':'You are at the table. The host starts the game.');
 }
 function localSave(k,v){try{localStorage.setItem(k,v)}catch(e){}}
@@ -1277,6 +1302,8 @@ $('panel').addEventListener('click',e=>{const id=e.target.id;
   if(id==='lcopy')copyInvite(e.target,$('llink'));
   else if(id==='lstart')hostStart();
   else if(id==='lleave'||id==='lbots'){NET.join=null;NET.hostGone=false;leave(id==='lbots')}
+  else if(NET.role==='host'&&id==='laddbot'){addBot();const s=document.querySelectorAll('.lbtype');(s[s.length-1]||$('lstart')).focus()}
+  else if(NET.role==='host'&&e.target.closest('.lbx[data-i]')){removeBot(+e.target.closest('.lbx').dataset.i);($('laddbot')||$('lstart')).focus()}
   else if(id==='lretry'){const J=NET.join;NET.join=null;enter(J.role==='host'?newCode():J.code,J.role)}
   else if(id==='sgo'){NET.invite='';newGame(readCfg());toTable()}
   else if(id==='resume')resumeGame();
@@ -1284,6 +1311,8 @@ $('panel').addEventListener('click',e=>{const id=e.target.id;
   else if(id==='sfriends')flashBox($('mpbox'),$('mpname'));
   else if(id==='ijoin')joinInvite()});
 $('panel').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='iname')joinInvite()});
+$('panel').addEventListener('change',e=>{if(NET.role==='host'&&e.target.classList.contains('lbtype')){const i=e.target.dataset.i;setBotType(+i,e.target.value);
+  const s=document.querySelector(`.lbtype[data-i="${i}"]`);if(s)s.focus()}});
 $('panel').addEventListener('input',e=>{if(e.target.id==='iname')$('mpname').value=e.target.value});
 ['nopp','tclock'].forEach(id=>$(id).addEventListener('change',()=>{if(ready())idle()}));
 $('botsel').addEventListener('change',()=>{if(ready())idle()});
@@ -1300,7 +1329,7 @@ getRoom().then(r=>{
 
 fitTable();
 function start(saved){
-  if(saved&&saved.players){S=saved;$('nopp').value=String(S.players.length-1);botSelects(S.cfg.bots);
+  if(saved&&saved.players){S=saved;$('nopp').value=String(S.players.length-1);useNames(S.cfg.names);botSelects(S.cfg.bots);
     $('speed').value=S.cfg.speed;$('peek').checked=!!S.cfg.peek;step()}
   else{botSelects();idle()}
 }
