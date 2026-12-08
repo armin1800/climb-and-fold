@@ -9,9 +9,12 @@ const fs = require('fs'), path = require('path');
 const F = 48, A = 4;
 
 // who sits at the table with the learner, and how often
-const POOL = [['always', 1], ['t8', 1.5], ['watch', 1.5], ['counterOwn', 1.5], ['counterRel', 1.5], ['champion', 1], ['ml', 2]];
+// (both can be changed for a run: ML_POOL='{"champion":3,...}', ML_NDIST='[0.4,0.3,0.3]' for 2, 3, 4 players)
+const POOL = process.env.ML_POOL ? Object.entries(JSON.parse(process.env.ML_POOL))
+  : [['always', 1], ['t8', 1.5], ['watch', 1.5], ['counterOwn', 1.5], ['counterRel', 1.5], ['champion', 1], ['ml', 2]];
+const ND = process.env.ML_NDIST ? JSON.parse(process.env.ML_NDIST) : [.4, .3, .3];
 const pickOpp = () => { const tot = POOL.reduce((s, p) => s + p[1], 0); let r = Math.random() * tot; for (const [k, w] of POOL) { if ((r -= w) < 0) return k; } return 't8'; };
-const pickN = () => { const r = Math.random(); return r < .4 ? 2 : r < .7 ? 3 : 4; };
+const pickN = () => { const r = Math.random(); return r < ND[0] ? 2 : r < ND[0] + ND[1] ? 3 : 4; };
 
 if (!isMainThread) {
   const {playRound} = require('./engine');
@@ -51,7 +54,8 @@ if (!isMainThread) {
   const CAP = 400000, BX = new Float32Array(CAP * F), BA = new Uint8Array(CAP), BY = new Float32Array(CAP); let bN = 0, bI = 0;
   let newSamples = 0, rounds = 0, steps = 0, lossAcc = 0, lossN = 0, retAcc = 0, retN = 0;
   const t0 = Date.now(), minutes = () => (Date.now() - t0) / 60000;
-  const epsNow = () => Math.max(.03, .15 - .12 * minutes() / (MIN * .7));
+  const E0 = +(process.env.ML_EPS0 || .15), E1 = +(process.env.ML_EPS1 || .03);
+  const epsNow = () => Math.max(E1, E0 - (E0 - E1) * minutes() / (MIN * .7));
   const workers = [];
   const share = () => { for (const w of workers) w.postMessage({W: {H: W.H, w1: W.w1, b1: W.b1, w2: W.w2, b2: W.b2, w3: W.w3, b3: W.b3}, eps: epsNow()}); };
   for (let i = 0; i < 3; i++) {
@@ -64,7 +68,7 @@ if (!isMainThread) {
     workers.push(w);
   }
   share();
-  const B = 512; let lr = 5e-4; const b1 = .9, b2 = .999; let tAdam = 0;
+  const B = 512, LR0 = +(process.env.ML_LR || 5e-4); let lr = LR0; const b1 = .9, b2 = .999; let tAdam = 0;
   const h1 = new Float32Array(H), h2 = new Float32Array(H), d2 = new Float32Array(H), d1 = new Float32Array(H);
   function stepOnce() {
     for (const k of KEYS) Gr[k].fill(0);
@@ -94,7 +98,7 @@ if (!isMainThread) {
     const tEnd = Date.now() + 200;
     // about 2 passes over each new sample
     while (bN > 20000 && trained < newSamples * 2 && Date.now() < tEnd) { stepOnce(); trained += B; }
-    if (minutes() > MIN * .75) lr = 2e-4;
+    if (minutes() > MIN * .75) lr = LR0 * .4;
     if (Date.now() - lastShare > 3000) { share(); lastShare = Date.now(); }
     if (Date.now() - lastLog > 30000) {
       console.log(`${minutes().toFixed(1)} min | rounds ${rounds} | samples ${newSamples} | steps ${steps} | loss ${(lossAcc / Math.max(1, lossN)).toFixed(4)} | avg return ${(retAcc / Math.max(1, retN)).toFixed(3)} | eps ${epsNow().toFixed(3)}`);
