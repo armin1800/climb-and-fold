@@ -63,6 +63,8 @@ button.primary:hover:not(:disabled){background:#ffd977}
 .mid.clocked{grid-template-columns:auto auto 62px minmax(0,300px)}
 .mid.clocked .tclock[hidden]{display:grid!important;visibility:hidden}
 .mid .tclock{justify-self:center}
+/* the message box is always two lines tall, so its heading stays put when the second line comes and goes */
+.mid .msg{min-height:calc(2.7em + 4px)}
 .pile{display:grid;justify-items:center;gap:4px;color:var(--mute);font-size:13px;white-space:nowrap}
 .deck{position:relative;width:70px;height:100px;border-radius:12px;background:repeating-linear-gradient(45deg,#8a1d2c 0 6px,#a8283a 6px 12px);border:5px solid var(--card);box-shadow:4px 4px 0 #0a1d33,8px 8px 0 #071729}
 .msg{max-width:300px;text-align:center;font:600 17px/1.35 Outfit,sans-serif}
@@ -179,6 +181,7 @@ p.bad{color:#ffb4a9;margin:0}
   .deck{width:52px;height:74px;border-width:4px;border-radius:9px;box-shadow:3px 3px 0 #0a1d33,6px 6px 0 #071729}
   .card.big{width:68px;height:96px;font-size:40px}
   .msg{max-width:200px;text-align:left;font-size:16px}
+  .mid .msg{min-height:calc(1.35em + 4px + 2 * 1.35 * 13px)}
   .msg small{font-size:13px}
   .mebar{gap:4px 10px}
   .mebar .chip{width:11px;height:11px;border-width:1.5px}
@@ -787,7 +790,7 @@ function throwCard(c,from,s0,ms,fromSeat){
   if(fromSeat){K[0].opacity=0;K[1].opacity=1}
   K[8].easing='cubic-bezier(.2,.6,.35,1)';
   K.push({offset:1,transform:tilt(t.x,t.y,t.r,1),boxShadow:'0 2px 6px rgba(0,0,0,.45)'});
-  return{el,an:el.animate(K,{duration:ms})};
+  return{el,an:el.animate(K,{duration:ms,fill:'forwards'})};   // held until the pile card replaces it
 }
 const miniHTML=c=>`<span class="mini" style="color:${INK[c]}">${NAME[c]}</span>`;
 const kindLabel=p=>BOTS[p.kind]?BOTS[p.kind].short:(p.host?'Player · host':'Player');
@@ -815,8 +818,39 @@ function toTable(any){
   if(t.top<-4||t.top>innerHeight*.25)$('table').scrollIntoView({block:'start',behavior:calm()?'auto':'smooth'});
 }
 addEventListener('resize',()=>{fitTable();fitHand()});
+/* Redrawing your hand and the seats makes new elements, so a change of size or place (your cards
+   growing on your turn, the gap closing after you play, a seat's card backs growing on its turn)
+   would jump. glideFrom() takes where things were before a redraw; glide() then eases each one from
+   there to where it is now. */
+function glideEls(){
+  const m=new Map(), seen={};
+  document.querySelectorAll('#seats .seat').forEach(s=>{
+    s.querySelectorAll('.backs>*').forEach((e,k)=>m.set(s.id+' b'+k,[e,1]));
+    ['.top .kind','.top .score','.top .big','.row2>.kind','.row2 .last','.row2 .chips'].forEach(q=>{const e=s.querySelector(q);if(e)m.set(s.id+q,[e,0])})});
+  document.querySelectorAll('#hand .card').forEach(e=>{if(e.classList.contains('gone')||e.style.visibility==='hidden')return;
+    const v=e.dataset.n;seen[v]=(seen[v]||0)+1;m.set('h'+v+'#'+seen[v],[e,1])});
+  return m;
+}
+function glideFrom(){
+  if(!S||calm()||document.hidden)return null;
+  const r=new Map();for(const [k,[e]] of glideEls())r.set(k,e.getBoundingClientRect());
+  return{S,round:S.round,phase:S.phase,r};
+}
+function glide(was){
+  if(!was||was.S!==S||was.round!==S.round||was.phase!==S.phase)return;
+  const handBefore=[...was.r.keys()].some(k=>k[0]==='h');
+  for(const [k,[e,sc]] of glideEls()){const a=was.r.get(k);
+    if(!a){if(k[0]==='h'&&handBefore)e.animate([{opacity:0,transform:'translateY(10px) scale(.9)'},{opacity:1,transform:getComputedStyle(e).transform}],{duration:220,easing:'ease-out'});continue}   // a card you just drew
+    const b=e.getBoundingClientRect();
+    if(!a.width||!b.width||Math.max(Math.abs(a.left-b.left),Math.abs(a.top-b.top),Math.abs(a.width-b.width),Math.abs(a.height-b.height))<.5)continue;
+    const cs=getComputedStyle(e).transform, m=cs==='none'?new DOMMatrix():new DOMMatrix(cs), lx=b.left-m.e, ly=b.top-m.f;
+    const from=`translate(${(a.left-lx).toFixed(1)}px,${(a.top-ly).toFixed(1)}px)`+(sc?` scale(${(a.width/b.width).toFixed(3)},${(a.height/b.height).toFixed(3)})`:'');
+    e.animate([{transformOrigin:'0 0',transform:from},{transformOrigin:'0 0',transform:`translate(${m.e}px,${m.f}px)`}],{duration:260,easing:'cubic-bezier(.2,.7,.3,1)'});
+  }
+}
 function render(){
   if(!S)return;
+  const was=glideFrom();
   if(NET.role==='host')queueShare();
   const n=S.players.length, playing=S.phase==='play';
   $('meta').innerHTML=`${S.round?'Round '+S.round:'New game'}<span class="lg"> · ${n} players · first to 40 loses</span>`;
@@ -842,7 +876,7 @@ function render(){
     :'<span class="kind">No cards in hand</span>';
   const mine=playing&&S.cur===ME&&me.status==='in';
   document.querySelector('.me').classList.toggle('myturn',mine);$('yturn').classList.toggle('off',!mine);
-  fitHand();fitTable();
+  fitHand();fitTable();glide(was);
   if(S.phase==='play'&&prevPhase!=='play')toTable();
   prevPhase=S.phase;
   $('mychips').innerHTML=chips(me.score)+`<span class="score">${me.score} pts · hand worth ${hv(me.hand)}</span>`;
