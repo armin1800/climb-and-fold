@@ -57,9 +57,14 @@ button.primary:hover:not(:disabled){background:#ffd977}
 .chip{width:15px;height:15px;border-radius:50%;border:2px dashed rgba(255,255,255,.55)}
 .chip.k{background:#111}.chip.w{background:#f2f2f2;border-color:#999}
 .score{margin-left:auto;font:700 16px Outfit,sans-serif;color:var(--ink);white-space:nowrap}
-.mid{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:clamp(14px,4vw,44px)}
-.pile{display:grid;justify-items:center;gap:4px;color:var(--mute);font-size:13px}
-.deck{width:70px;height:100px;border-radius:12px;background:repeating-linear-gradient(45deg,#8a1d2c 0 6px,#a8283a 6px 12px);border:5px solid var(--card);box-shadow:4px 4px 0 #0a1d33,8px 8px 0 #071729}
+.mid{display:grid;grid-template-columns:auto auto minmax(0,300px);justify-content:center;align-items:center;column-gap:clamp(14px,4vw,44px)}
+/* the deck, the pile, the turn clock and the message each keep a fixed slot: the deck and pile never
+   move when the message changes or the clock comes and goes (its slot stays while a clock is set) */
+.mid.clocked{grid-template-columns:auto auto 62px minmax(0,300px)}
+.mid.clocked .tclock[hidden]{display:grid!important;visibility:hidden}
+.mid .tclock{justify-self:center}
+.pile{display:grid;justify-items:center;gap:4px;color:var(--mute);font-size:13px;white-space:nowrap}
+.deck{position:relative;width:70px;height:100px;border-radius:12px;background:repeating-linear-gradient(45deg,#8a1d2c 0 6px,#a8283a 6px 12px);border:5px solid var(--card);box-shadow:4px 4px 0 #0a1d33,8px 8px 0 #071729}
 .msg{max-width:300px;text-align:center;font:600 17px/1.35 Outfit,sans-serif}
 .msg small{display:block;font:400 14px Inter,sans-serif;color:var(--mute);margin-top:4px}
 .card{position:relative;width:76px;height:106px;border-radius:12px;background:var(--card);color:var(--c,#1b2430);box-shadow:0 3px 0 rgba(0,0,0,.35);display:grid;place-items:center;font:800 44px/1 Outfit,sans-serif;border:none;padding:0;flex:none}
@@ -168,11 +173,12 @@ p.bad{color:#ffb4a9;margin:0}
   .seat .chips{display:none}
   .seat .last{font-size:12px;padding:0 5px;min-height:22px;overflow:hidden;white-space:nowrap}
   .seat .last .lg{display:none}.seat .last .sh{display:inline}
-  .mid{flex-wrap:nowrap;gap:12px}
+  .mid{column-gap:12px;grid-template-columns:auto auto minmax(0,1fr)}
+  .mid.clocked{grid-template-columns:auto auto 62px minmax(0,1fr)}
   .pile{font-size:12px;text-align:center}
   .deck{width:52px;height:74px;border-width:4px;border-radius:9px;box-shadow:3px 3px 0 #0a1d33,6px 6px 0 #071729}
   .card.big{width:68px;height:96px;font-size:40px}
-  .msg{flex:1 1 0;max-width:200px;text-align:left;font-size:16px}
+  .msg{max-width:200px;text-align:left;font-size:16px}
   .msg small{font-size:13px}
   .mebar{gap:4px 10px}
   .mebar .chip{width:11px;height:11px;border-width:1.5px}
@@ -196,10 +202,13 @@ p.bad{color:#ffb4a9;margin:0}
   .deck{width:62px;height:90px}
 }
 @media (max-width:360px){
+  .mid.clocked{grid-template-columns:auto auto 50px;row-gap:2px}
+  .mid.clocked .msg{grid-column:1/-1;max-width:none;contain:inline-size;text-align:center;min-height:calc(1.35em + 4px + 2 * 1.35 * 13px)}
   h1{font-size:18px}
   .card{width:54px;height:78px;font-size:32px}
   .card.big{width:60px;height:84px;font-size:34px}
   .seat b{font-size:14px}
+  .mebar .score{font-size:13px}
 }
 /* ---- phone on its side: piles on the left, your hand on the right ---- */
 @media (orientation:landscape) and (max-height:520px){
@@ -213,13 +222,15 @@ p.bad{color:#ffb4a9;margin:0}
   .seats{grid-area:seats;gap:6px}
   .seat{padding:3px 8px 4px;gap:1px}
   .seat .row2{min-height:24px}
-  .mid{grid-area:mid;flex-wrap:nowrap;gap:12px}
+  .mid{grid-area:mid;align-self:start;gap:4px 12px;grid-template-columns:auto auto;justify-content:start}
+  .mid.clocked{grid-template-columns:auto auto 62px}
+  .mid .msg{grid-column:1/-1;max-width:none;contain:inline-size}
   .me{grid-area:me}
   .pile{font-size:12px;text-align:center}
   .deck{width:50px;height:72px;border-width:4px;border-radius:9px;box-shadow:3px 3px 0 #0a1d33,6px 6px 0 #071729}
   .card{width:58px;height:82px;font-size:34px}
   .card.big{width:62px;height:88px;font-size:36px}
-  .msg{flex:1 1 0;max-width:220px;text-align:left;font-size:15px}
+  .msg{max-width:220px;text-align:left;font-size:15px}
   .msg small{font-size:13px}
   .mebar{gap:4px 10px}
   .acts button{min-height:40px}
@@ -269,6 +280,38 @@ p.bad{color:#ffb4a9;margin:0}
   .panel.intro .acts.go button{min-height:46px;padding:0 16px;min-width:0;width:100%}
   .panel.intro .sub{font-size:14px}
   .panel.intro .acts{flex-wrap:nowrap;gap:8px}.panel.intro .acts button{flex:1;padding:0 10px}}
+/* ---- drawing closed: a sign on the deck (the label under it keeps its width) ---- */
+.deck.closed{background:repeating-linear-gradient(45deg,#4b4048 0 6px,#5c5059 6px 12px)}
+.deck.closed::after{content:'Closed';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-18deg);font:800 12px/1.4 Outfit,sans-serif;
+  background:var(--card);color:#7a1f2b;padding:0 5px;border-radius:4px;white-space:nowrap}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* ---- seats on wider screens: one line of card backs (the number beside them gives the count),
+   so a bot drawing many cards doesn't make its seat taller and push the table down ---- */
+@media (min-width:641px){
+  .seat .row2{flex-wrap:nowrap;overflow:hidden}
+  .seat .row2>*{flex:none}
+  .seat .backs{flex:0 1 auto;min-width:0;flex-wrap:nowrap;overflow:hidden}
+  .seat .backs>*{flex:none}
+  .seat .chips{flex:0 1 auto;min-width:0;flex-wrap:nowrap;overflow:hidden}
+  .seat .top{flex-wrap:nowrap}
+  .seat .top>*{flex:none}
+  .seat .top .kind{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+/* ---- your bar keeps its lines as your score grows, so the table under it doesn't move:
+   wide screens hold it on one line (the score text first; extra chips are cut off),
+   phones keep the buttons on their own line and show the score as text, like the seats do ---- */
+.mebar .chips .score{order:-1;white-space:nowrap;margin-right:3px;flex:none}
+.mebar .chips{flex-wrap:nowrap}.mebar .chip{flex:none}
+@media(min-width:641px) and (orientation:portrait),(min-width:641px) and (min-height:521px){
+  .mebar{flex-wrap:nowrap}.mebar>*{flex:none}
+  .mebar .chips{flex:0 1 auto;min-width:0;overflow:hidden}
+}
+@media (max-width:640px),(orientation:landscape) and (max-height:520px){
+  .mebar .chip{display:none}
+  .mebar .chips{min-width:0;max-width:calc(100% - 124px)}
+  .mebar .chips .score{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .mebar .acts{flex-basis:100%}
+}
 /* ---- the played pile: the last few cards, stacked as they landed ---- */
 #topcard{display:grid;margin:14px 26px 20px}
 #topcard>.card{grid-area:1/1;box-shadow:0 2px 6px rgba(0,0,0,.45)}
@@ -785,7 +828,9 @@ function render(){
     const last=p.last?`<span class="last"><span class="lg">${p.last.t}</span><span class="sh">${shortLast(p.last.t)}</span>${p.last.c?miniHTML(p.last.c):''}</span>`:'<span class="last" style="visibility:hidden">–</span>';
     return `<div class="seat ${p.status!=='in'?p.status:''} ${playing&&S.cur===i?'turn':''}" id="seat${i}"><div class="top"><b>${esc(p.name)}</b>${clockOn()&&S.cur===i?'<span class="clk"></span>':''}<span class="kind">${esc(kindLabel(p))}</span>${st}<span class="score">${p.score} pts</span></div>
       <div class="row2"><span class="backs">${cards}</span><span class="kind">${p.hand.length}</span>${last}<span class="chips">${chips(p.score)}</span></div></div>`}).join('');
-  $('deckn').textContent=`${S.deck.length} cards${S.anyFolded?' · drawing closed':''}`;
+  $('deckn').innerHTML=`${S.deck.length} cards${S.anyFolded?'<span class="sr"> · drawing closed</span>':''}`;
+  document.querySelector('.deck').classList.toggle('closed',!!S.anyFolded);
+  document.querySelector('.mid').classList.toggle('clocked',+(S.cfg.clock||0)>0);
   clockTick();
   $('topcard').innerHTML=pileHTML();
   const me=S.players[ME]||{hand:[],score:0,status:'out'}, myTurn=playing&&S.cur===ME&&me.status==='in'&&!busy;
