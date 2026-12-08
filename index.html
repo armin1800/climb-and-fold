@@ -152,7 +152,7 @@ p.bad{color:#ffb4a9;margin:0}
   h1{font-size:21px;white-space:nowrap}
   .meta{font-size:13px;white-space:nowrap}
   .meta .lg{display:none}.meta .sh{display:inline}
-  #newg{min-height:38px;padding:0 12px;font-size:14px;white-space:nowrap}
+  #newg,#pauseb{min-height:38px;padding:0 12px;font-size:14px;white-space:nowrap}
   #mpbadge{font-size:12px}
   .table{border-width:6px;border-radius:18px;padding:10px 6px 10px;gap:8px;grid-template-rows:auto 1fr auto;
     min-height:calc(100vh - var(--hh,60px));min-height:calc(100svh - var(--hh,60px))}
@@ -206,7 +206,7 @@ p.bad{color:#ffb4a9;margin:0}
   .wrap{padding:4px 12px 20px}
   header{gap:4px 14px;margin-bottom:4px;align-items:center}
   h1{font-size:22px}
-  #newg{min-height:36px;padding:0 12px;font-size:14px}
+  #newg,#pauseb{min-height:36px;padding:0 12px;font-size:14px}
   .table{border-width:6px;border-radius:18px;padding:6px 10px 6px;gap:6px 14px;
     grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);grid-template-rows:auto 1fr;grid-template-areas:"seats seats" "mid me";align-items:center;
     min-height:calc(100vh - var(--hh,50px));min-height:calc(100svh - var(--hh,50px))}
@@ -242,6 +242,11 @@ p.bad{color:#ffb4a9;margin:0}
 .me{border-radius:16px;padding:6px 10px 8px;transition:background .25s,box-shadow .25s}
 .me.myturn{background:rgba(255,201,74,.09);box-shadow:0 0 0 2px rgba(255,201,74,.65),0 0 28px rgba(255,201,74,.22)}
 .tag.yturn{background:var(--gold);color:#1b1400;font-weight:700}
+/* the "Your turn" and "folded/out" labels share one slot that always keeps its width,
+   and on wide screens the buttons sit at the right end, so nothing moves between turns */
+.tagslot{display:inline-grid}.tagslot>.tag{grid-area:1/1;justify-self:start}.tagslot>.off{visibility:hidden}
+.mebar .score{font-variant-numeric:tabular-nums}
+@media(min-width:641px) and (orientation:portrait),(min-width:641px) and (min-height:521px){.mebar{justify-self:stretch}.mebar .acts{margin-left:auto}}
 .seat{transition:box-shadow .25s,background .25s}
 .seat.turn{background:rgba(255,201,74,.14);box-shadow:0 0 0 3px var(--gold),0 0 24px rgba(255,201,74,.4);animation:glow 1.6s ease-in-out infinite}
 .seat.turn b{color:var(--gold)}
@@ -264,6 +269,11 @@ p.bad{color:#ffb4a9;margin:0}
   .panel.intro .acts.go button{min-height:46px;padding:0 16px;min-width:0;width:100%}
   .panel.intro .sub{font-size:14px}
   .panel.intro .acts{flex-wrap:nowrap;gap:8px}.panel.intro .acts button{flex:1;padding:0 10px}}
+/* ---- pause ---- */
+#pauseb{display:inline-flex;align-items:center;gap:8px}.hbtns{display:flex;gap:8px;align-self:center}#pauseb[hidden]{display:none}
+.ico{width:14px;height:14px;fill:currentColor;flex:none}
+#pauseb .ico+.ico,#pauseb[aria-pressed=true] .ico:first-child{display:none}#pauseb[aria-pressed=true] .ico+.ico{display:block}
+@media(hover:none){.kbd{display:none}}
 @keyframes glow{50%{box-shadow:0 0 0 3px var(--gold),0 0 36px rgba(255,201,74,.7)}}
 @media(prefers-reduced-motion:reduce){.seat.turn{animation:none}.hand .card,.seat .back{transition:none}}
 @media(max-width:700px){.hand{--cw:60px;--ch:84px;--cf:34px;--cw2:72px;--ch2:101px;--cf2:41px}}
@@ -273,7 +283,7 @@ p.bad{color:#ffb4a9;margin:0}
 @media(orientation:landscape) and (max-height:520px){.hand{--cw:58px;--ch:82px;--cf:34px;--cw2:66px;--ch2:93px;--cf2:39px;min-height:calc(var(--ch2) + 12px)}.seat .row2{min-height:32px}.me{padding:3px 6px 4px}}
 </style></head><body>
 <div class="wrap">
-<header><h1>Climb and Fold</h1><span class="tag" id="mpbadge" hidden></span><span class="meta" id="meta">Round 1</span><span class="sp"></span><button id="newg">New game</button></header>
+<header><h1>Climb and Fold</h1><span class="tag" id="mpbadge" hidden></span><span class="meta" id="meta">Round 1</span><span class="sp"></span><span class="hbtns"><button id="pauseb" hidden aria-keyshortcuts="P"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2h3v12H4zM9 2h3v12H9z"/></svg><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l10 6-10 6z"/></svg><span>Pause</span></button><button id="newg">New game</button></span></header>
 <section class="table" id="table" aria-label="Card table">
   <div class="seats" id="seats"></div>
   <div class="mid">
@@ -283,7 +293,7 @@ p.bad{color:#ffb4a9;margin:0}
     <div class="msg" id="msg"></div>
   </div>
   <div class="me">
-    <div class="mebar"><b style="font:700 18px Outfit,sans-serif">You</b><span class="tag yturn" id="yturn" hidden>Your turn</span><span class="chips" id="mychips"></span><span class="tag" id="mytag" hidden></span><span class="acts"><button id="draw">Draw a card</button><button id="fold">Fold</button></span></div>
+    <div class="mebar"><b style="font:700 18px Outfit,sans-serif">You</b><span class="tagslot"><span class="tag yturn off" id="yturn">Your turn</span><span class="tag off" id="mytag"></span></span><span class="chips" id="mychips"></span><span class="acts"><button id="draw">Draw a card</button><button id="fold">Fold</button></span></div>
     <div class="hand" id="hand" aria-label="Your hand"></div>
   </div>
   <div class="overlay" id="overlay" hidden><div class="panel" id="panel"></div></div>
@@ -496,7 +506,7 @@ function botMove(kind,v){
 function log(t,cls,seat){S.log.unshift({t,cls:cls||'',s:seat==null?-1:seat});S.log=S.log.slice(0,80)}
 const their=i=>(NET.role==='solo'&&i===0)?'your':'their';
 function newGame(cfg,wait){
-  clearTimeout(timer);clearTimeout(clockT);
+  clearTimeout(timer);clearTimeout(clockT);busy=false;flying=null;flight++;
   const players=cfg.seats||[{name:'You',kind:'human'}].concat(cfg.bots.map((k,i)=>({name:NAMES[i],kind:k})));
   ME=0;
   S={cfg,players:players.map(p=>({...p,hand:[],status:'in',score:0,draws:0})),deck:[],top:1,played:[],
@@ -550,11 +560,29 @@ function step(){
   if(S.phase!=='play')return;
   if(!S.players.some(p=>p.status==='in'))return endRound(null);
   let g=0;while(S.players[S.cur].status!=='in'&&g++<8)S.cur=(S.cur+1)%S.players.length;
+  if(S.paused){render();return}   // a move that was already under way has landed; wait for Resume
   armClock();
   render();
   if(NET.role!=='client'&&isBot(S.players[S.cur].kind)){const i=S.cur;clearTimeout(timer);
     timer=setTimeout(()=>{if(S.phase!=='play'||S.cur!==i||S.moving===S.turn)return;
       moveOnce(i,botMove(S.players[i].kind,view(i)))},+S.cfg.speed)}
+}
+/* ---------- pause (games against bots only) ----------
+   Stops the bots and the turn clock. A card already in the air still lands. */
+const canPause=()=>NET.role==='solo'&&!!S&&S.phase==='play';
+function pauseGame(){
+  if(!canPause()||S.paused)return;
+  S.paused=true;clearTimeout(timer);clearTimeout(clockT);
+  S.pauseLeft=S.deadline?Math.max(0,S.deadline-Date.now()):null;
+  render();const r=$('resume');if(r)r.focus({preventScroll:true});
+}
+function resumeGame(){
+  if(!S||!S.paused)return;
+  S.paused=false;
+  // same turn: the clock carries on from where it stopped (a new turn gets a fresh clock in step)
+  if(S.pauseLeft!=null&&S.clockKey){const i=S.cur,key=S.clockKey;S.deadline=Date.now()+S.pauseLeft;clockT=setTimeout(()=>timeUp(i,key),S.pauseLeft)}
+  S.pauseLeft=null;
+  step();
 }
 /* ---------- turn clock ----------
    People get S.cfg.clock seconds per move. When it runs out the game moves for
@@ -580,7 +608,7 @@ function timeUp(i,key){
 function clockTick(){
   const el=$('turnclock');
   if(!clockOn()){el.hidden=true;return}
-  const secs=+(S.cfg.clock||10), rem=Math.max(0,S.deadline-Date.now()), n=Math.ceil(rem/1000), low=n<=3;
+  const secs=+(S.cfg.clock||10), rem=S.paused&&S.pauseLeft!=null?S.pauseLeft:Math.max(0,S.deadline-Date.now()), n=Math.ceil(rem/1000), low=n<=3;
   el.hidden=false;el.classList.toggle('low',low);el.classList.toggle('mine',S.cur===ME);
   el.querySelector('b').textContent=n;
   el.setAttribute('aria-label',(S.cur===ME?'Your':S.players[S.cur].name+'’s')+' time: '+n+' seconds');
@@ -588,11 +616,15 @@ function clockTick(){
   document.querySelectorAll('.seat .clk').forEach(k=>{k.textContent=n+'s';k.classList.toggle('low',low)});
 }
 setInterval(clockTick,200);
-$('tclock').addEventListener('change',()=>{if(S&&NET.role!=='client'){S.cfg.clock=+$('tclock').value;S.clockKey=null;armClock();render()}});
+$('tclock').addEventListener('change',()=>{if(S&&NET.role!=='client'){S.cfg.clock=+$('tclock').value;S.clockKey=null;
+  if(S.paused){S.deadline=null;S.pauseLeft=null;render();return}   // the new clock starts on Resume
+  armClock();render()}});
 const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+// an animation's end, or a timer if the browser never reports it (hidden tabs don't draw)
+const settle=(an,ms)=>new Promise(r=>{const t=setTimeout(r,ms);an.finished.then(()=>{clearTimeout(t);r()},()=>{clearTimeout(t);r()})});
 function animate(i,a){
   const seat=$('seat'+i);
-  if(calm()||!seat||a[0]==='fold')return Promise.resolve();
+  if(calm()||!seat||a[0]==='fold'||document.hidden)return Promise.resolve();
   const sr=seat.getBoundingClientRect(),
         tgt=a[0]==='play'?$('topcard').firstElementChild:document.querySelector('.deck'),
         tr=tgt.getBoundingClientRect();
@@ -605,8 +637,8 @@ function animate(i,a){
   const away=`translate(${dx}px,${dy}px) scale(.4) rotate(-14deg)`;
   const frames=a[0]==='play'?[{transform:away,opacity:.7},{transform:'none',opacity:1}]
                             :[{transform:'none',opacity:1},{transform:away,opacity:.5}];
-  return el.animate(frames,{duration:560,easing:'cubic-bezier(.2,.7,.3,1)'}).finished
-    .then(()=>new Promise(r=>setTimeout(r,a[0]==='play'?120:0))).then(()=>el.remove(),()=>el.remove());
+  return settle(el.animate(frames,{duration:560,easing:'cubic-bezier(.2,.7,.3,1)'}),1000)
+    .then(()=>new Promise(r=>setTimeout(r,a[0]==='play'?120:0))).then(()=>el.remove());
 }
 /* one animation per turn: a second request for the same turn (a late click
    after the clock ran out, a resent message, a re-run of the bot timer) is dropped */
@@ -616,9 +648,9 @@ function moveOnce(i,a){
   animate(i,a).then(()=>{if(s.moving===turn)s.moving=null;
     if(S===s&&S.phase==='play'&&S.cur===i&&S.turn===turn){act(i,a);if(a[0]==='fold')pulse(i)}});
 }
-let busy=false, flying=null;   // flying: the card you just played, while it is in the air
+let busy=false, flying=null, flight=0;   // flying: the card you just played, while it is in the air
 function flyMe(a,src){
-  if(calm())return Promise.resolve();
+  if(calm()||document.hidden)return Promise.resolve();
   const top=$('topcard').firstElementChild, deck=document.querySelector('.deck'), hand=$('hand');
   const fromR=(a[0]==='play'?src:deck).getBoundingClientRect(), toR=(a[0]==='play'?top:hand).getBoundingClientRect();
   const w=document.createElement('div');
@@ -632,19 +664,22 @@ function flyMe(a,src){
   const frames=a[0]==='play'
     ?[{transform:`translate(${cx(fromR)-cx(toR)}px,${cy(fromR)-cy(toR)}px) scale(${fromR.width/toR.width}) rotate(8deg)`},{transform:'none'}]
     :[{transform:'none',opacity:1},{transform:`translate(${cx(toR)-cx(fromR)}px,${cy(toR)-cy(fromR)}px) scale(.8) rotate(10deg)`,opacity:.6}];
-  return el.animate(frames,{duration:420,easing:'cubic-bezier(.2,.7,.3,1)'}).finished.then(()=>el.remove(),()=>el.remove());
+  return settle(el.animate(frames,{duration:420,easing:'cubic-bezier(.2,.7,.3,1)'}),900).then(()=>el.remove());
 }
 function meMove(a,src){
-  if(busy||S.phase!=='play'||S.cur!==ME||S.moving===S.turn)return;
+  if(busy||S.phase!=='play'||S.cur!==ME||S.moving===S.turn||S.paused)return;
   if(clockOn()&&S.deadline<=Date.now())return;
   busy=true;flying=a[0]==='play'?a[1]:null;
-  if(NET.role==='client'){flyMe(a,src).then(()=>sendMove(a));return}
-  flyMe(a,src).then(()=>{busy=false;if(S.phase==='play'&&S.cur===ME){act(ME,a);if(a[0]==='fold')pulse(ME)}});
+  const s=S,turn=S.turn,id=++flight;
+  if(NET.role==='client'){flyMe(a,src).then(()=>{if(id!==flight)return;if(S.turn===turn)sendMove(a);else{busy=false;render()}});return}
+  // the move only counts in the game and turn it was made in (not after New game)
+  flyMe(a,src).then(()=>{if(id===flight)busy=false;
+    if(S===s&&S.turn===turn&&S.phase==='play'&&S.cur===ME){act(ME,a);if(a[0]==='fold')pulse(ME)}else render()});
 }
 function pulse(i){const seat=$('seat'+i);if(!seat||calm())return;
   seat.animate([{transform:'scale(1)',boxShadow:'0 0 0 0 #ff6b5b'},{transform:'scale(1.04)',boxShadow:'0 0 0 10px rgba(255,107,91,.55)'},{transform:'scale(1)',boxShadow:'0 0 0 0 rgba(255,107,91,0)'}],{duration:700,easing:'ease-out'})}
 function endRound(ender){
-  clearTimeout(timer);
+  clearTimeout(timer);S.paused=false;S.pauseLeft=null;
   const rows=S.players.map((p,i)=>{const pts=p.hand.length?hv(p.hand):0;let back=0;
     if(i===ender){back=tokenBack(p.score);p.score-=back}p.score+=pts;
     return{name:p.name,hand:p.hand.slice().sort((a,b)=>a-b),pts,back,total:p.score,status:i===ender?'went out first':p.status}});
@@ -708,16 +743,19 @@ function render(){
       return cardHTML(c,(ok?'ok':myTurn?'no':'')+gone,ok?`data-play="${c}" aria-label="Play ${NAME[c]}"`:'disabled')}).join('')
     :'<span class="kind">No cards in hand</span>';
   const mine=playing&&S.cur===ME&&me.status==='in';
-  document.querySelector('.me').classList.toggle('myturn',mine);$('yturn').hidden=!mine;
+  document.querySelector('.me').classList.toggle('myturn',mine);$('yturn').classList.toggle('off',!mine);
   fitHand();fitTable();
   if(S.phase==='play'&&prevPhase!=='play')toTable();
   prevPhase=S.phase;
   $('mychips').innerHTML=chips(me.score)+`<span class="score">${me.score} pts · hand worth ${hv(me.hand)}</span>`;
-  const tag=$('mytag');tag.hidden=me.status==='in';tag.className='tag '+me.status;tag.textContent=me.status==='out'?'out':'folded';
+  const tag=$('mytag');tag.className='tag '+me.status+(me.status==='in'?' off':'');tag.textContent=me.status==='out'?'out':'folded';
   $('draw').disabled=!(myTurn&&S.deck.length&&!S.anyFolded);
   $('fold').disabled=!myTurn;
+  const pb=$('pauseb');pb.hidden=!canPause();pb.querySelector('span').textContent=S.paused?'Resume':'Pause';
+  pb.setAttribute('aria-pressed',S.paused?'true':'false');
   let m='';
-  if(NET.hostGone)m='The host left<small>This game has ended. Host or join a new table below.</small>';
+  if(S.paused&&playing)m='Paused';
+  else if(NET.hostGone)m='The host left<small>This game has ended. Host or join a new table below.</small>';
   else if(S.phase==='over')m=NET.role==='client'?'Game over<small>Waiting for the host.</small>':'Game over<small>Choose a new table below and press Start.</small>';
   else if(S.phase==='wait')m=NET.role==='host'?'Waiting for players<small>Share the code, then press Start the game.</small>':NET.role==='client'?'Waiting for the host<small>The game starts when the host presses Start.</small>':'Ready<small>Press Start game.</small>';
   else if(ME<0)m=`Watching<small>${esc(S.players[S.cur].name)} is playing. You can join the next game.</small>`;
@@ -729,13 +767,15 @@ function render(){
   $('msg').innerHTML=m;
   $('log').innerHTML=S.log.map(e=>`<li class="${e.cls||(e.s===ME?'you':'')}">${esc(e.t)}</li>`).join('');
   const lob=!!NET.join||NET.hostGone||NET.role!=='solo'&&S.phase==='wait';
-  const intro=!lob&&ready();
-  const ov=$('overlay');ov.hidden=!lob&&!intro&&(playing||!!S.dismissed||!S.result);
+  const intro=!lob&&ready(), paused=!lob&&!!S.paused&&playing;
+  const ov=$('overlay');ov.hidden=!lob&&!intro&&!paused&&(playing||!!S.dismissed||!S.result);
   $('panel').classList.toggle('intro',intro&&!NET.invite);
   // only redraw the panel when it changes, so a name being typed keeps its place
   const setPanel=h=>{const p=$('panel');if(p.dataset.k!==h){p.innerHTML=h;p.dataset.k=h}};
   if(lob)setPanel(lobbyHTML());
   else if(intro)setPanel(introHTML());
+  else if(paused)setPanel(`<h2>Paused</h2><p class="sub">The bots and the turn clock are stopped${S.pauseLeft!=null&&S.cur===ME?`, with ${Math.ceil(S.pauseLeft/1000)} seconds left on your turn`:''}.</p>
+    <div class="acts go"><button class="primary" id="resume">Resume</button></div><p class="sub kbd" style="font-size:13px">Shortcut: P pauses and resumes.</p>`);
   else if(!playing&&S.result){
     const rows=S.result.rows.map(r=>`<tr><td>${esc(r.name)}</td><td class="h">${r.hand.length?r.hand.map(miniHTML).join(' '):'–'}</td><td>${esc(r.status)}</td><td>${r.back?`+${r.pts} −${r.back}`:`+${r.pts}`}</td><td><b>${r.total}</b></td></tr>`).join('');
     let head=`<h2>Round ${S.round} scored</h2>`, btn='<button class="primary" id="nextr">Next round</button>';
@@ -770,12 +810,17 @@ function readCfg(){const n=+$('nopp').value;
 $('nopp').addEventListener('change',()=>botSelects(S&&S.cfg.bots));
 $('botsel').addEventListener('change',descs);
 $('start').addEventListener('click',()=>{if(NET.role==='solo')newGame(readCfg());else if(NET.role==='host')hostStart();toTable()});
+$('pauseb').addEventListener('click',()=>{if(S&&S.paused)resumeGame();else pauseGame()});
+addEventListener('keydown',e=>{if((e.key==='p'||e.key==='P')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)){
+  if(S&&S.paused){e.preventDefault();resumeGame()}else if(canPause()){e.preventDefault();pauseGame()}}});
+// leaving the tab pauses a game against bots, so the clock doesn't play for you while you're away
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame()});
 $('newg').addEventListener('click',()=>{if(NET.role==='solo')newGame(readCfg());else if(NET.role==='host')hostStart()});
 $('peek').addEventListener('change',()=>{if(S){S.cfg.peek=$('peek').checked;render()}});
 $('speed').addEventListener('change',()=>{if(S)S.cfg.speed=$('speed').value});
 $('hand').addEventListener('click',e=>{const b=e.target.closest('[data-play]');if(b)meMove(['play',+b.dataset.play],b)});
 $('draw').addEventListener('click',()=>{if(S.deck.length&&!S.anyFolded)meMove(['draw'])});
-$('fold').addEventListener('click',()=>{if(!busy&&S.phase==='play'&&S.cur===ME&&S.moving!==S.turn&&!(clockOn()&&S.deadline<=Date.now())){if(NET.role==='client'){busy=true;render();sendMove(['fold'])}else{act(ME,['fold']);pulse(ME)}}});
+$('fold').addEventListener('click',()=>{if(!busy&&S.phase==='play'&&S.cur===ME&&S.moving!==S.turn&&!S.paused&&!(clockOn()&&S.deadline<=Date.now())){if(NET.role==='client'){busy=true;render();sendMove(['fold'])}else{act(ME,['fold']);pulse(ME)}}});
 $('panel').addEventListener('click',e=>{if(NET.role==='client')return;if(e.target.id==='nextr')deal();if(e.target.id==='again'){if(NET.role==='host')hostStart();else newGame(S.cfg)}
   if(e.target.id==='change'){S.dismissed=true;render();flashBox(document.querySelector('.box.setup'),$('nopp'))}});
 
@@ -784,17 +829,20 @@ $('panel').addEventListener('click',e=>{if(NET.role==='client')return;if(e.targe
 const clean=s=>String(s||'').replace(/[^\p{L}\p{N} _.-]/gu,'').trim().slice(0,16);
 const myName=()=>clean($('mpname').value)||'Player';
 function queueShare(){if(NET.shareQ)return;NET.shareQ=true;setTimeout(()=>{NET.shareQ=false;share()},0)}
-function pub(){
+// the table as one guest may see it: their own cards, and only the number of everyone else's (shown as 0s)
+function pub(forPeer){
   return{seq:++NET.seq,turn:S.turn,lastAct:S.lastAct,
-    players:S.players.map(p=>({name:p.name,kind:p.kind,peer:p.peer||'',host:!!p.host,hand:p.hand,status:p.status,score:p.score,draws:p.draws,last:p.last||null})),
+    players:S.players.map(p=>({name:p.name,kind:p.kind,peer:p.peer||'',host:!!p.host,hand:p.peer&&p.peer===forPeer?p.hand:p.hand.map(()=>0),status:p.status,score:p.score,draws:p.draws,last:p.last||null})),
     top:S.top,deckN:S.deck.length,anyFolded:S.anyFolded,cur:S.cur,starter:S.starter,round:S.round,phase:S.phase,
     result:S.result,log:S.log.slice(0,12),clock:+(S.cfg.clock||0),left:S.deadline&&S.phase==='play'?Math.max(0,S.deadline-Date.now()):null};
 }
 function share(){
   if(NET.role!=='host'||!NET.room||!S)return;
-  let d=pub();
-  while(JSON.stringify(d).length>3900&&d.log.length){d.log=d.log.slice(0,d.log.length-2)}
-  NET.room.emit('state',d).catch(()=>{});
+  for(const g of NET.room.peers().filter(p=>!p.sameTab)){
+    let d=pub(g.peer);
+    while(JSON.stringify(d).length>3900&&d.log.length){d.log=d.log.slice(0,d.log.length-2)}
+    NET.room.emitTo(g.peer,'state',d).catch(()=>{});
+  }
 }
 function sendMove(a){
   NET.pending={turn:S.turn,a,tries:0};
@@ -819,11 +867,36 @@ function onMove(msg){
   const a=d.a[0]==='play'?['play',+d.a[1]]:[d.a[0]];
   moveOnce(i,a);
 }
+/* everything a guest shows comes from the host: check types and ranges first,
+   so a broken or tampered message can't crash the page or put markup into it */
+function cleanState(d){
+  if(!d||typeof d!=='object'||!Array.isArray(d.players))return null;
+  const n=d.players.length;if(n<2||n>4)return null;
+  const int=(v,lo,hi,def)=>{v=Math.round(+v);return Number.isFinite(v)&&v>=lo&&v<=hi?v:def};
+  const card=c=>int(c,0,7,0);   // 0 = someone else's card, not shown
+  const last=l=>{if(!l||typeof l.t!=='string')return null;
+    if(l.t==='Played'){const c=int(l.c,1,7,0);return c?{t:'Played',c}:null}
+    if(l.t==='Drew a card'||/^Folded with \d{1,3}$/.test(l.t))return{t:l.t};
+    return null};
+  const move=x=>Array.isArray(x)&&['play','draw','fold'].includes(x[0])?(x[0]==='play'?['play',int(x[1],1,7,1)]:[x[0]]):null;
+  const players=d.players.map(p=>{p=p&&typeof p==='object'?p:{};
+    return{name:String(p.name||'Player').slice(0,24),kind:String(p.kind||''),peer:String(p.peer||'').slice(0,80),host:!!p.host,
+      hand:Array.isArray(p.hand)?p.hand.slice(0,56).map(card):[],status:['in','out','folded'].includes(p.status)?p.status:'in',
+      score:int(p.score,0,999,0),draws:int(p.draws,0,56,0),last:last(p.last)}});
+  const la=d.lastAct&&typeof d.lastAct==='object'?{n:int(d.lastAct.n,0,1e9,0),seat:int(d.lastAct.seat,0,n-1,0),a:move(d.lastAct.a)}:null;
+  const res=d.result&&typeof d.result==='object'&&Array.isArray(d.result.rows)?{ender:d.result.ender==null?null:int(d.result.ender,0,n-1,null),
+    rows:d.result.rows.slice(0,4).map(r=>{r=r&&typeof r==='object'?r:{};return{name:String(r.name||'').slice(0,24),hand:Array.isArray(r.hand)?r.hand.slice(0,56).map(card).filter(Boolean):[],
+      pts:int(r.pts,0,999,0),back:int(r.back,0,10,0),total:int(r.total,0,999,0),status:String(r.status||'').slice(0,20)}})}:null;
+  return{seq:int(d.seq,0,1e15,0),turn:int(d.turn,0,1e9,0),lastAct:la,players,top:int(d.top,1,7,1),deckN:int(d.deckN,0,56,0),anyFolded:!!d.anyFolded,
+    cur:int(d.cur,0,n-1,0),starter:int(d.starter,0,n-1,0),round:int(d.round,0,9999,0),phase:['wait','play','roundEnd','over'].includes(d.phase)?d.phase:'wait',result:res,
+    log:Array.isArray(d.log)?d.log.slice(0,12).filter(e=>e&&typeof e.t==='string').map(e=>({t:e.t.slice(0,200),cls:e.cls==='sys'?'sys':'',s:int(e.s,-1,3,-1)})):[],
+    clock:int(d.clock,0,60,0),left:typeof d.left==='number'?int(d.left,0,60000,0):null};
+}
 function onState(msg){
   if(NET.role!=='client')return;
   if(NET.hostPeer&&msg.peer!==NET.hostPeer)return;
-  const d=msg.data||{};
-  if(!d.players||d.seq<=NET.gotSeq&&d.turn<=NET.turnSeen)return;
+  const d=cleanState(msg.data);
+  if(!d||d.seq<=NET.gotSeq&&d.turn<=NET.turnSeen)return;
   NET.hostPeer=msg.peer;NET.gotSeq=d.seq;
   const rcv=Date.now();
   const newMe=d.players.findIndex(p=>p.peer===NET.myPeer);
@@ -877,6 +950,8 @@ function p2pJoin(name,role,hooks){
       emit:async(topic,data)=>{if(closed)return;if(size(data)>4096)throw{code:'invalid_argument'};
         deliver(topic,data,me);
         if(isHub)conns.forEach(c=>send(c,{t:'emit',topic,data,from:me}));else send(up,{t:'emit',topic,data})},
+      emitTo:async(peer,topic,data)=>{if(closed||!isHub)return;if(size(data)>4096)throw{code:'invalid_argument'};
+        send(conns.get(peer),{t:'emit',topic,data,from:me})},
       on:(topic,fn)=>{(topics[topic]=topics[topic]||[]).push(fn);return()=>{topics[topic]=(topics[topic]||[]).filter(f=>f!==fn)}},
       presence:async patch=>{for(const k in patch){if(patch[k]===null)delete mine[k];else mine[k]=patch[k]}
         if(me)pres.set(me,{...mine});notify();if(isHub)roster();else send(up,{t:'presence',presence:mine})},
@@ -912,8 +987,7 @@ function p2pJoin(name,role,hooks){
         c.on('open',()=>{pend.delete(c.peer);H.pending(pendList());if(closed){c.close();return}conns.set(c.peer,c);seen.set(c.peer,Date.now());pres.set(c.peer,{});notify();roster()});
         c.on('data',m=>{if(!m||typeof m!=='object'||!conns.has(c.peer))return;seen.set(c.peer,Date.now());
           if(m.t==='presence'&&m.presence&&typeof m.presence==='object'){if(size(m.presence)>4096)return;pres.set(c.peer,m.presence);notify();roster()}
-          else if(m.t==='emit'&&typeof m.topic==='string'){if(size(m.data)>4096)return;deliver(m.topic,m.data,c.peer);
-            conns.forEach((o,id)=>{if(id!==c.peer)send(o,{t:'emit',topic:m.topic,data:m.data,from:c.peer})})}
+          else if(m.t==='emit'&&typeof m.topic==='string'){if(size(m.data)>4096)return;deliver(m.topic,m.data,c.peer)}   // for the host only
           else if(m.t==='bye')drop(c.peer)});
         c.on('close',gone);c.on('error',gone);
       });
@@ -1072,6 +1146,7 @@ $('panel').addEventListener('click',e=>{const id=e.target.id;
   else if(id==='lleave'||id==='lbots'){NET.join=null;NET.hostGone=false;leave(id==='lbots')}
   else if(id==='lretry'){const J=NET.join;NET.join=null;enter(J.role==='host'?newCode():J.code,J.role)}
   else if(id==='sgo'){NET.invite='';newGame(readCfg());toTable()}
+  else if(id==='resume')resumeGame();
   else if(id==='schange')flashBox(document.querySelector('.box.setup'),$('nopp'));
   else if(id==='sfriends')flashBox($('mpbox'),$('mpname'));
   else if(id==='ijoin')joinInvite()});
