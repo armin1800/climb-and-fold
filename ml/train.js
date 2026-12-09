@@ -6,6 +6,10 @@
    ML_BUST=40 adds a penalty of 40 points for a round that takes it to 40 or more while
    someone else is lower (which loses the game). Tried on 9 December: it went over 40 less
    often but didn't win more, so the game's network was trained without it (see README.md).
+   Self-play (no hand-written bots): ML_POOL='{"ml":1,"past":1}' plays the network against
+   itself ('ml', the live network) and against earlier versions of itself ('past': a copy
+   saved every ML_SNAP minutes, the last 10 kept). ML_WARM=<minutes> first plays only
+   against players that pick any allowed move at random ('random').
    Usage: node train.js <minutes> <outdir> [start-weights.json] */
 const {Worker, isMainThread, parentPort, workerData} = require('worker_threads');
 const fs = require('fs'), path = require('path');
@@ -17,19 +21,21 @@ const NW = +(process.env.ML_WORKERS || 3), BUST = +(process.env.ML_BUST || 0);
 const POOL = process.env.ML_POOL ? Object.entries(JSON.parse(process.env.ML_POOL))
   : [['always', 1], ['t8', 1.5], ['watch', 1.5], ['counterOwn', 1.5], ['counterRel', 1.5], ['champion', 1], ['ml', 2]];
 const ND = process.env.ML_NDIST ? JSON.parse(process.env.ML_NDIST) : [.4, .3, .3];
-const pickOpp = () => { const tot = POOL.reduce((s, p) => s + p[1], 0); let r = Math.random() * tot; for (const [k, w] of POOL) { if ((r -= w) < 0) return k; } return 't8'; };
+const pickOpp = () => { const tot = POOL.reduce((s, p) => s + p[1], 0); let r = Math.random() * tot; for (const [k, w] of POOL) { if ((r -= w) < 0) return k; } return POOL[0][0]; };
 const pickN = () => { const r = Math.random(); return r < ND[0] ? 2 : r < ND[0] + ND[1] ? 3 : 4; };
 
 if (!isMainThread) {
   const {playRound} = require('./engine');
-  let W = null, eps = .15;
-  parentPort.on('message', m => { if (m.W) { W = m.W; eps = m.eps; } });
+  let W = null, eps = .15, warm = false, league = [];
+  parentPort.on('message', m => { if (m.W) { W = m.W; eps = m.eps; warm = m.warm; } if (m.league) league = m.league; });
+  const opponent = () => { if (warm) return 'random'; const k = pickOpp();
+    return k !== 'past' ? k : league.length ? {W: league[Math.floor(Math.random() * league.length)]} : 'ml'; };
   const loop = () => {
     if (!W) return setTimeout(loop, 50);
     const xs = [], as = [], ys = []; let rounds = 0; const t = Date.now();
     while (xs.length < 3000 && Date.now() - t < 2000) {
       const n = pickN(), me = Math.floor(Math.random() * n);
-      const kinds = Array.from({length: n}, (_, i) => i === me ? 'ml' : pickOpp());
+      const kinds = Array.from({length: n}, (_, i) => i === me ? 'ml' : opponent());
       const scores = Array.from({length: n}, () => Math.random() < .15 ? 0 : Math.floor(Math.random() * 40));
       const rec = [], starter = Math.floor(Math.random() * n);
       const pts = playRound(kinds, scores, starter, W, eps, rec), after = scores.map((s, i) => s + pts[i]);
@@ -67,7 +73,14 @@ if (!isMainThread) {
   const E0 = +(process.env.ML_EPS0 || .15), E1 = +(process.env.ML_EPS1 || .03);
   const epsNow = () => Math.max(E1, E0 - (E0 - E1) * minutes() / (MIN * .7));
   const workers = [];
-  const share = () => { for (const w of workers) w.postMessage({W: {H: W.H, w1: W.w1, b1: W.b1, w2: W.w2, b2: W.b2, w3: W.w3, b3: W.b3}, eps: epsNow()}); };
+  const WARM = +(process.env.ML_WARM || 0), SNAP = +(process.env.ML_SNAP || 1), league = [];
+  const share = () => { for (const w of workers) w.postMessage({W: {H: W.H, w1: W.w1, b1: W.b1, w2: W.w2, b2: W.b2, w3: W.w3, b3: W.b3}, eps: epsNow(), warm: minutes() < WARM}); };
+  let lastSnap = Date.now();
+  const snapshot = () => {   // keep a copy of the network as it is now, as a future opponent
+    league.push({H: W.H, w1: W.w1.slice(), b1: W.b1.slice(), w2: W.w2.slice(), b2: W.b2.slice(), w3: W.w3.slice(), b3: W.b3.slice()});
+    if (league.length > 10) league.shift();
+    for (const w of workers) w.postMessage({league});
+  };
   for (let i = 0; i < NW; i++) {
     const w = new Worker(__filename);
     w.on('message', m => {
@@ -110,6 +123,7 @@ if (!isMainThread) {
     while (bN > 20000 && trained < newSamples * 2 && Date.now() < tEnd) { stepOnce(); trained += B; }
     if (minutes() > MIN * .75) lr = LR0 * .4;
     if (Date.now() - lastShare > 3000) { share(); lastShare = Date.now(); }
+    if (minutes() >= WARM && Date.now() - lastSnap > SNAP * 60000) { snapshot(); lastSnap = Date.now(); }
     if (Date.now() - lastLog > 30000) {
       console.log(`${minutes().toFixed(1)} min | rounds ${rounds} | samples ${newSamples} | steps ${steps} | loss ${(lossAcc / Math.max(1, lossN)).toFixed(4)} | avg return ${(retAcc / Math.max(1, retN)).toFixed(3)} | eps ${epsNow().toFixed(3)}`);
       lossAcc = lossN = retAcc = retN = 0; lastLog = Date.now();

@@ -78,6 +78,41 @@ Runs 3 and 4 started from the game's network, run 5 from run 4's. All three adde
 
 So the game keeps its network. `ML_BUST` stays in `train.js` for later experiments; the four extra inputs were not kept.
 
+## Self-play from scratch (run 6, 9 December): close, but not stronger
+
+The idea: never train against the hand-written bots, so the ML bot finds its own way to play, and use the Champion only to test it. A new network started from random weights. For 2 minutes it played against players that pick any allowed move at random, then for 38 minutes only against itself: the live network and its last 10 earlier versions, one saved every minute. 8.9 million rounds in all.
+
+Win rate against a full table of Champions while it trained (1,000 games per cell, so about ±3 points by chance):
+
+| Minutes | 2 players | 3 players | 4 players |
+|---|---|---|---|
+| 5 | 53.2% | 29.4% | 22.1% |
+| 10 | 56.6% | 29.7% | 23.5% |
+| 15 | 56.7% | 30.1% | 22.4% |
+| 20 | 58.1% | 31.3% | 24.3% |
+| 25 | 55.2% | 34.5% | 22.0% |
+| 30 | 56.9% | 32.0% | 23.6% |
+| 35 | 57.9% | 31.2% | 20.9% |
+| 40 | 59.3% | 30.9% | 22.2% |
+
+It learned fast, without ever meeting the Champion, and then levelled off after about 20 minutes. The final network against the game's network (current / self-play, 2,000 games per cell):
+
+| Opponents | 2 players | 3 players | 4 players |
+|---|---|---|---|
+| Always play | 86.2% / 80.6% | 66.5% / 65.5% | 47.6% / 49.9% |
+| Threshold 8 | 80.0% / 73.8% | 49.1% / 51.4% | 37.6% / 36.2% |
+| Watch the opponents | 76.3% / 72.5% | 50.5% / 48.6% | 39.6% / 39.1% |
+| Card counter (own) | 79.5% / 73.0% | 49.3% / 46.6% | 37.2% / 36.4% |
+| Card counter (relative) | 71.8% / 67.2% | 50.1% / 49.1% | 37.0% / 37.0% |
+| Champion (6,000 games) | 58.4% / 57.8% | 33.8% / 31.8% | 24.4% / 22.6% |
+| Fair share | 51% | 34% | 26% |
+
+Self-play came close, but it is weaker against these bots: by 4 to 6 points one-on-one against the simpler bots, and by about 2 points against the Champion with 3 or 4 players. It never met their habits, so it doesn't exploit them. In the spot near 40 (`danger.js`) it played the same as the game's network. The game keeps its network.
+
+```bash
+ML_POOL='{"ml":1,"past":1}' ML_WARM=2 ML_SNAP=1 node ml/train.js 40 ml/runs/sp1
+```
+
 ## Files
 
 | File | What it does |

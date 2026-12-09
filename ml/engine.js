@@ -18,9 +18,11 @@ function build() {
 }
 const G = build();
 
-/* One round. kinds[i] is a bot name or 'ml'. For ml seats the network W picks
-   moves (eps = chance of a random legal move while training). When rec is given,
-   each ml decision is stored as {seat, x, a}. Returns the points each seat takes. */
+/* One round. kinds[i] is a bot name, 'ml', 'random' or {W}. For ml seats the network W
+   picks moves (eps = chance of a random legal move while training); a {W} seat plays a
+   fixed copy of a network (an earlier version, in self-play); a 'random' seat picks any
+   allowed move at random. When rec is given, each ml decision is stored as {seat, x, a}.
+   Returns the points each seat takes. */
 function playRound(kinds, scores, starter, W, eps, rec) {
   const n = kinds.length, deck = G.shuffle(G.fullDeck());
   const hands = kinds.map(() => deck.splice(-6));
@@ -32,15 +34,19 @@ function playRound(kinds, scores, starter, W, eps, rec) {
     const h = hands[cur], nx = G.nextCard(top);
     const v = {me: cur, n, hand: h.slice(), top, legal: [...new Set(h.filter(c => c === top || c === nx))], canDraw: deck.length > 0 && !anyF,
       deckSize: deck.length, sizes: hands.map(x => x.length), status: status.slice(), scores: scores.slice(), draws: draws.slice(), played: played.slice()};
-    let act;
-    if (kinds[cur] === 'ml') {
+    let act; const k = kinds[cur];
+    if (k === 'ml') {
       const e = typeof eps === 'number' ? eps : 0;
       const a = G.mlChoose(W, v, e);
       if (rec) rec.push({seat: cur, x: G.mlFeatures(v), a});
       act = G.mlAction(v, a);
-    } else act = G.botMove(kinds[cur], v);
+    } else if (k && k.W) act = G.mlAction(v, G.mlChoose(k.W, v, 0));
+    else if (k === 'random') {
+      const opts = v.legal.map(c => ['play', c]); if (v.canDraw) opts.push(['draw']); opts.push(['fold']);
+      act = opts[Math.floor(Math.random() * opts.length)];
+    } else act = G.botMove(k, v);
     if (act[0] === 'play') {
-      if (!v.legal.includes(act[1])) throw new Error('illegal move by ' + kinds[cur]);
+      if (!v.legal.includes(act[1])) throw new Error('illegal move by ' + (k.W ? 'an earlier network' : k));
       h.splice(h.indexOf(act[1]), 1); top = act[1]; played.push(top);
       if (!h.length) { status[cur] = 'out'; inC--; if (!anyF) { ender = cur; break; } }
     } else if (act[0] === 'draw') { if (!v.canDraw) throw new Error('bad draw'); h.push(deck.pop()); draws[cur]++; }
