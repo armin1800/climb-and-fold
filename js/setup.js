@@ -53,7 +53,7 @@ addEventListener('keydown',e=>{
   if(k==='n'){const b=['nextr','sgo','again'].map($).find(x=>x&&x.offsetParent);if(b){e.preventDefault();b.click()}return}
   if(S.phase!=='play'||S.cur!==ME)return;
   const c=k==='l'||k==='7'?L:/^[1-6]$/.test(k)?+k:0;
-  if(c){const b=document.querySelector(`#hand .card[data-n="${NAME[c]}"]:not(.gone)`);if(b){e.preventDefault();playCard(c,b.dataset.play?b:null)}}
+  if(c){const b=document.querySelector(`#hand .card[data-n="${NAME[c]}"]:not(.gone)`);if(b){e.preventDefault();playCard(c,b)}}
   else if(k==='d'&&!$('draw').disabled){e.preventDefault();$('draw').click()}
   else if(k==='f'&&!$('fold').disabled){e.preventDefault();$('fold').click()}
   else if(k==='h'&&hintOn()){e.preventDefault();showHint()}

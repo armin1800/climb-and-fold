@@ -6,7 +6,10 @@
 <script>/* the theme from Settings, before anything is drawn (js/settings.js does the rest) */
 try{const s=JSON.parse(localStorage.getItem('cf-settings')||'{}'),t=s.theme==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):s.theme==='light'?'light':'dark';document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- the fonts load without holding up the page: until they arrive, the device's own font is used -->
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Inter:wght@400;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Inter:wght@400;600&display=swap" rel="stylesheet"></noscript>
 <link rel="stylesheet" href="css/style.css?v=d5f2d7a2">
 </head><body>
 <div class="wrap">
@@ -89,7 +92,7 @@ try{const s=JSON.parse(localStorage.getItem('cf-settings')||'{}'),t=s.theme==='s
     <div><dt><kbd>H</kbd></dt><dd>hint (when it’s on)</dd></div><div><dt><kbd>P</kbd></dt><dd>pause or resume</dd></div><div><dt><kbd>N</kbd></dt><dd>next round, or Start game</dd></div><div><dt><kbd>,</kbd></dt><dd>open Settings</dd></div></dl>
   </section>
 </dialog>
-<script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script src="js/vendor/peerjs.min.js?v=71b71452"></script>
 <script src="assets/audio/sounds.js?v=81006ef1"></script>
 <script src="assets/cards/designs.js?v=1afa944a"></script>
 <script src="js/util.js?v=3410fa76"></script>
@@ -99,11 +102,11 @@ try{const s=JSON.parse(localStorage.getItem('cf-settings')||'{}'),t=s.theme==='s
 <script src="js/bots.js?v=86cf1995"></script>
 <script src="js/ml.js?v=2f0ec742"></script>
 <script src="js/game.js?v=2646a99d"></script>
-<script src="js/anim.js?v=fc7cd2af"></script>
-<script src="js/table.js?v=ad6144af"></script>
-<script src="js/setup.js?v=95e29481"></script>
-<script src="js/net.js?v=57087aff"></script>
-<script src="js/lobby.js?v=82f827d0"></script>
+<script src="js/anim.js?v=dc65d735"></script>
+<script src="js/table.js?v=746aa9f6"></script>
+<script src="js/setup.js?v=ec47c605"></script>
+<script src="js/net.js?v=dcf09c74"></script>
+<script src="js/lobby.js?v=d61e2dac"></script>
 <script src="js/audio.js?v=a89b6293"></script>
-<script src="js/main.js?v=a9f35d0d"></script>
+<script src="js/main.js?v=0e32c286"></script>
 </body></html>

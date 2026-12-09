@@ -124,7 +124,8 @@ function render(){
         if(!who.length)return '<div class="step"></div>';
         return `<div class="step s${pl}">${who.map(r=>`<div class="who"><b>${esc(r.p.name)}</b><span class="kind">${r.p===S.players[ME]?'that’s you':esc(kindLabel(r.p))}</span><span class="pts2">${r.p.score} pts</span></div>`).join('')}<div class="block">${ord(pl)}</div></div>`};
       const rest=ranked.filter(r=>r.place>3).sort((a,b)=>a.place-b.place);
-      head=`<h2>${youPlace===1?'You win!':'Game over: you placed '+ord(youPlace)}</h2>
+      const winners=ranked.filter(r=>r.place===1).map(r=>esc(r.p.name)).join(' and ');
+      head=`<h2>${ME<0||!youPlace?'Game over: '+winners+(ranked.filter(r=>r.place===1).length>1?' win':' wins'):youPlace===1?'You win!':'Game over: you placed '+ord(youPlace)}</h2>
         <div class="podium">${step(2)}${step(1)}${step(3)}</div>
         ${rest.length?`<div class="kind">${rest.map(r=>`${ord(r.place)}: ${esc(r.p.name)} · ${r.p.score} pts`).join(' · ')}</div>`:''}`;
       table=`<details><summary>Last round</summary>${table}</details>`;

@@ -14,7 +14,7 @@ async function enter(code,role){
   try{
     const r=await NET.lobby.join('t-'+code,role,hooks);
     NET.join=null;$('mpnote').textContent=NOTE;
-    NET.room=r;NET.role=role;NET.code=code;NET.name=name;NET.hostGone=false;NET.seq=0;NET.gotSeq=0;NET.appliedSeq=0;NET.animN=null;NET.animP=null;NET.turnSeen=-1;NET.hostPeer='';
+    NET.room=r;NET.role=role;NET.code=code;NET.name=name;NET.hostGone=false;NET.seq=0;NET.gotSeq=0;NET.appliedSeq=0;NET.animN=null;NET.animP=null;NET.animBusy=false;NET.turnSeen=-1;NET.hostPeer='';
     r.on('state',onState);r.on('move',onMove);
     r.onPeers(onPeersChange);
     await r.presence({name,role:role==='host'?'host':'guest'});

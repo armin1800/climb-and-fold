@@ -12,6 +12,8 @@ getRoom().then(r=>{
 });
 
 fitTable();
+// the fonts arrive after the first draw: fit the table again once they are in
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{fitTable();fitHand()});
 function start(saved){
   if(saved&&saved.players){S=saved;$('nopp').value=String(S.players.length-1);useNames(S.cfg.names);botSelects(S.cfg.bots);
     $('speed').value=S.cfg.speed;$('peek').checked=!!S.cfg.peek;step()}

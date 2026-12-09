@@ -88,9 +88,14 @@ function onState(msg){
     lobbyUI();render();
     if(la&&fresh&&la.a&&la.a[0]==='fold'&&la.seat!==ME)pulse(la.seat);
   };
+  // an update that comes while a card is still in the air waits for it to land, so cards fly one at a time
+  const after=NET.animBusy?NET.animP:null;
   if(fresh&&la.seat!==ME&&$('seat'+la.seat)&&la.a&&la.a[0]!=='fold'){
     if(NET.animN===la.n&&NET.animP){NET.animP.then(apply);return}   // this card is already in the air
-    NET.animN=la.n;NET.animP=animate(la.seat,la.a);NET.animP.then(apply)}
+    NET.animN=la.n;NET.animBusy=true;
+    const p=(after||Promise.resolve()).then(()=>animate(la.seat,la.a));
+    NET.animP=p;p.then(()=>{if(NET.animP===p)NET.animBusy=false;apply()})}
+  else if(after)after.then(apply);
   else apply();
 }
 /* ---------- direct connections between players (PeerJS) ----------

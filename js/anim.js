@@ -31,7 +31,7 @@ function moveOnce(i,a){
   animate(i,a).then(()=>{if(s.moving===turn)s.moving=null;
     if(S===s&&S.phase==='play'&&S.cur===i&&S.turn===turn){act(i,a);if(a[0]==='fold')pulse(i)}});
 }
-let busy=false, flying=null, flight=0;   // flying: the card you just played, while it is in the air
+let busy=false, flying=null, flight=0, drawEnd=null;   // flying: the card you just played, while it is in the air
 function flyMe(a,src){
   if(calm()||document.hidden)return Promise.resolve();
   if(a[0]==='play'&&src){const r=src.getBoundingClientRect(), b=$('topcard').getBoundingClientRect();
@@ -39,7 +39,7 @@ function flyMe(a,src){
     const {el,an}=throwCard(a[1],{x:r.left+r.width/2,y:r.top+r.height/2},r.width/b.width,650,false);
     return settle(an,1250).then(()=>el.remove())}
   const top=$('topcard').firstElementChild, deck=document.querySelector('.deck'), hand=$('hand');
-  const fromR=(a[0]==='play'?src:deck).getBoundingClientRect(), toR=(a[0]==='play'?top:hand).getBoundingClientRect();
+  const fromR=(a[0]==='play'?src:deck).getBoundingClientRect(), toR=a[0]==='play'?top.getBoundingClientRect():drawSlot(hand);
   const w=document.createElement('div');
   w.innerHTML=a[0]==='play'?cardHTML(a[1],'big'):'<div class="flyback"></div>';
   const el=w.firstElementChild;el.classList.add('fly');
@@ -50,8 +50,19 @@ function flyMe(a,src){
   const cx=r=>r.left+r.width/2, cy=r=>r.top+r.height/2;
   const frames=a[0]==='play'
     ?[{transform:`translate(${cx(fromR)-cx(toR)}px,${cy(fromR)-cy(toR)}px) scale(${fromR.width/toR.width}) rotate(8deg)`},{transform:'none'}]
-    :[{transform:'none',opacity:1},{transform:`translate(${cx(toR)-cx(fromR)}px,${cy(toR)-cy(fromR)}px) scale(.8) rotate(10deg)`,opacity:.6}];
-  return settle(el.animate(frames,{duration:420,easing:'cubic-bezier(.2,.7,.3,1)'}),900).then(()=>el.remove());
+    :[{transform:'none',opacity:1},{transform:`translate(${cx(toR)-cx(fromR)}px,${cy(toR)-cy(fromR)}px) scale(${(toR.width/fromR.width).toFixed(3)}) rotate(4deg)`,opacity:.7}];
+  // a drawn card: the new card in your hand starts where the card back stopped (see glide)
+  return settle(el.animate(frames,{duration:420,easing:'cubic-bezier(.2,.7,.3,1)'}),900).then(()=>{if(a[0]==='draw')drawEnd={r:toR,until:performance.now()+600};el.remove()});
+}
+/* where the card you draw will sit in your (sorted) hand, so the card back flies to that spot
+   and the new card fades in right there. A guest doesn't know the card yet: the middle of the hand. */
+function drawSlot(hand){
+  const cards=[...hand.querySelectorAll('.card:not(.gone)')], hr=hand.getBoundingClientRect();
+  const val=e=>e.dataset.n==='L'?L:+e.dataset.n, c=NET.role!=='client'&&S.deck.length?S.deck[S.deck.length-1]:0;
+  if(!c||!cards.length){const w=cards.length?cards[0].getBoundingClientRect().width:76;return{left:hr.left+hr.width/2-w/2,top:hr.top+hr.height/2-w*.7,width:w,height:w*1.4}}
+  const at=cards.find(e=>val(e)>c), r=(at||cards[cards.length-1]).getBoundingClientRect();
+  // before the first bigger card, or just past the last one (cards overlap by about a quarter)
+  return at?r:{left:r.left+r.width*.75,top:r.top,width:r.width,height:r.height};
 }
 function meMove(a,src){
   if(busy||S.phase!=='play'||S.cur!==ME||S.moving===S.turn||S.paused)return;
@@ -108,7 +119,8 @@ function glideFrom(){
 function glide(was){
   if(!was||was.S!==S||was.round!==S.round||was.phase!==S.phase)return;
   const handBefore=[...was.r.keys()].some(k=>k[0]==='h');
-  for(const [k,[e,sc]] of glideEls()){const a=was.r.get(k);
+  for(const [k,[e,sc]] of glideEls()){let a=was.r.get(k);
+    if(!a&&k[0]==='h'&&handBefore&&drawEnd&&drawEnd.until>performance.now()){a=drawEnd.r;drawEnd=null}   // the card you just drew
     if(!a){if(k[0]==='h'&&handBefore)e.animate([{opacity:0,transform:'translateY(10px) scale(.9)'},{opacity:1,transform:getComputedStyle(e).transform}],{duration:220,easing:'ease-out'});continue}   // a card you just drew
     const b=e.getBoundingClientRect();
     if(!a.width||!b.width||Math.max(Math.abs(a.left-b.left),Math.abs(a.top-b.top),Math.abs(a.width-b.width),Math.abs(a.height-b.height))<.5)continue;
