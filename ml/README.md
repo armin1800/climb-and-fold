@@ -1,6 +1,8 @@
 # ML bot
 
-The *ML bot (neural network)* in the game is a small neural network that taught itself the game by playing against the other bots and against itself. The *ML bot + look-ahead* uses the same network and adds the Champion's play-outs; it is the strongest bot (see [ML bot + look-ahead](#ml-bot--look-ahead-run-7-9-december-stronger-with-3-or-4-players)).
+The *ML bot (neural network)* in the game is a small neural network that taught itself the game by playing against the other bots and against itself. It has two networks: the main one for 3 or 4 players (`model.json`), and since run 9 a 1v1 network for 2 players (`model_1v1.json`, see [The 1v1 network](#the-1v1-network-runs-8-and-9-9-december-stronger-one-on-one)). The *ML bot + look-ahead* uses the same networks and adds the Champion's play-outs with 3 or 4 players; it is the strongest bot (see [ML bot + look-ahead](#ml-bot--look-ahead-run-7-9-december-stronger-with-3-or-4-players)).
+
+The rest of this introduction describes the main network.
 
 **What it sees:** only what a human player sees. That is its own hand, the top card, the cards played this round, the deck size, and each player's status, hand size and score (48 numbers in all, see `mlFeatures` in `policy.js`).
 
@@ -28,7 +30,7 @@ Whole games (first to 40 points), the ML bot against a full table of one other b
 | Card counter (relative) | 70.4% / 50.7% | 52.1% / 34.4% | 39.8% / 26.4% |
 | Champion | 59.4% / 50.8% | 34.1% / 34.4% (level) | 22.2% / 26.2% (below) |
 
-It beats every bot at every table size except the Champion with 3 or 4 players. The Champion simulates 120 futures for each possible move, while the ML bot answers from memory in under a millisecond.
+It beats every bot at every table size except the Champion with 3 or 4 players. The Champion simulates 120 futures for each possible move, while the ML bot answers from memory in under a millisecond. (This is the main network. With 2 players the game now uses the 1v1 network, which does better: see [The 1v1 network](#the-1v1-network-runs-8-and-9-9-december-stronger-one-on-one).)
 
 ## Longer training (run 2): no gain
 
@@ -152,6 +154,42 @@ So it is the strongest bot: ahead of the Champion one-on-one (as the ML bot), le
 ME=mlplus node ml/eval.js ml/model.json 2000 champion 3,4
 ```
 
+## The 1v1 network (runs 8 and 9, 9 December): stronger one-on-one
+
+One-on-one, the ML bot won 58.4% of games against the Champion. Two changes, tested one at a time, each against a control run trained the same way without that change. Both started from the game's network, trained for 40 minutes (4.6 million rounds) against the five simpler bots and copies of itself. The Champion was kept out of training and used only for testing.
+
+**Run 8: memory of the opponent's draws.** The network saw only the table as it is now. It didn't know that the opponent had just drawn a card instead of playing, which one-on-one is a strong clue: they probably had nothing that fit the top card. 27 new inputs (`mlFeatures` in `policy.js`): for each opponent, the top card when they last drew this round, whether their last move was that draw, and how many times they drew. The control run had these inputs blanked (`ML_MEM=0`).
+
+**Run 9: play to win the game.** With 2 players the target was the round's points minus the opponent's. What decides a game is who reaches 40 first: well ahead, play safe; far behind, gamble. `winp.js` works out the chance of winning from every pair of scores, from 200,000 rounds of the network against itself. For example, at 30 points against 14 that chance is 12.5%, and at 35 against 30 it is 31%. With 2 players the network then learned the chance of winning after the round (`ML_WINP=winp.json`). This failed with 3 or 4 players (run 3) because near the end everyone's chances were close to zero. One-on-one they aren't. Run 9 and its control (trained on points as before) both started from run 8's network.
+
+One-on-one, fresh games (2,000 per cell, 6,000 against the Champion, 4,000 against the game's network):
+
+| Opponent | Game's network | Run 8 control | Run 8: memory | Run 9 control | Run 9: memory + win the game |
+|---|---|---|---|---|---|
+| Champion | 58.4% | 57.8% | 59.9% | 60.0% | **61.9%** |
+| The game's network | 50% | 50.4% | 51.2% | 52.4% | **55.6%** |
+| Always play | 86.2% | 85.5% | 87.6% | 90.0% | 89.8% |
+| Threshold 8 | 80.0% | 78.2% | 80.1% | 81.3% | **82.5%** |
+| Watch the opponents | 76.3% | 76.7% | 79.9% | 80.5% | **80.8%** |
+| Card counter (own points) | 79.5% | 78.3% | 79.1% | 79.8% | **83.2%** |
+| Card counter (relative) | 71.8% | 72.5% | 72.3% | 72.2% | **76.0%** |
+
+Memory helped most against bots whose draws give their hand away (+2 points against the Champion over its control). Head to head against the game's network it was about level. Playing for the game added another 2 to 4 points almost everywhere, including against the game's network. The win rate was checked again on new games after choosing run 9: 63.1% against the Champion (8,000 games) and 55.0% against the game's network (6,000 games). The packed copy in the page: 62.5%.
+
+With 3 or 4 players run 9 was no better (33.9% and 23.4% against the Champion, against 33.8% and 24.4%). So the game uses run 9's network only with 2 players (`mlNet` in `js/ml.js`), for both ML bots, and keeps the main network for 3 or 4.
+
+```bash
+ML_POOL='{"always":1,"t8":1.5,"watch":1.5,"counterOwn":1.5,"counterRel":1.5,"ml":2}' ML_EPS0=.06 node ml/train.js 40 ml/runs/mem1 ml/model.json
+```
+
+```bash
+node ml/winp.js ml/model.json 100000 ml/winp.json
+```
+
+```bash
+ML_WINP=ml/winp.json ML_POOL='{"always":1,"t8":1.5,"watch":1.5,"counterOwn":1.5,"counterRel":1.5,"ml":2}' ML_EPS0=.05 node ml/train.js 40 ml/runs/wp1 ml/runs/mem1/w_final.json
+```
+
 ## Files
 
 | File | What it does |
@@ -159,10 +197,12 @@ ME=mlplus node ml/eval.js ml/model.json 2000 champion 3,4
 | `policy.js` | Features, network and move choice, and the look-ahead (`mlPlus`). The same code runs in the page. |
 | `engine.js` | Plays rounds and games in Node, using the rules and bots from the game's own `../js/rules.js` and `../js/bots.js`. |
 | `train.js` | Training: 3 threads play rounds, the main thread learns. |
-| `eval.js` | Whole games against a full table of each bot, with win rate, fair share, and how often the ML bot went over 40. `ME=mlplus` tests the ML bot + look-ahead. |
+| `eval.js` | Whole games against a full table of each bot, with win rate, fair share, and how often the ML bot went over 40. `ME=mlplus` tests the ML bot + look-ahead; opponent `net:<weights.json>` is a table of another network. |
 | `danger.js` | The ML bot (or any bot, with `ME=champion`) starts close to 40 with the others far behind; how often it goes over 40 in that round, and how often it still wins. |
+| `winp.js` | With 2 players, the chance of winning the game from each pair of scores (`winp.json`), for run 9's target. |
 | `export.js` | Packs the weights and checks the packed network still picks the same moves. |
-| `install.js` | Writes the network and weights into `../js/ml.js`, and the ML bot's entry into `../js/bots.js`. |
+| `install.js` | Writes the code and both networks into `../js/ml.js`, and the ML bot's entry into `../js/bots.js`. |
+| `model.json`, `model_1v1.json` | The main network (48 inputs) and the 1v1 network (75 inputs). |
 
 ## Retrain (Node 18 or newer)
 
@@ -183,5 +223,9 @@ node ml/export.js ml/runs/r1/w_final.json ml/runs/r1/snippet.js ml/runs/r1/wq.js
 ```
 
 ```bash
-node ml/install.js ml/runs/r1/snippet.js "5 million"
+node ml/export.js ml/model_1v1.json ml/runs/r1/snippet_1v1.js ml/runs/r1/wq_1v1.json
+```
+
+```bash
+node ml/install.js ml/runs/r1/snippet.js "5 million" ml/runs/r1/snippet_1v1.js
 ```

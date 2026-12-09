@@ -6,9 +6,11 @@ const {Worker, isMainThread, parentPort, workerData} = require('worker_threads')
 if (!isMainThread) {
   const {playGame, loadW} = require('./engine');
   const {file, opp, n, from, to} = workerData; const W = loadW(file);
+  // opponent 'net:<weights.json>': a full table of another network (e.g. net:model.json, the game's)
+  const oppK = opp.startsWith('net:') ? {W: loadW(opp.slice(4))} : opp;
   let wins = 0, all = 0, place = 0, bust = 0;
   for (let g = from; g < to; g++) {
-    const seat = g % n, kinds = Array(n).fill(opp); kinds[seat] = process.env.ME || 'ml';   // ME=mlplus tests the ML bot with look-ahead
+    const seat = g % n, kinds = Array(n).fill(oppK); kinds[seat] = process.env.ME || 'ml';   // ME=mlplus tests the ML bot with look-ahead
     const s = playGame(kinds, W), m = Math.min(...s);
     if (s[seat] === m) wins++; all += s.filter(x => x === m).length;
     place += 1 + s.filter(x => x < s[seat]).length; if (s[seat] >= 40) bust++;

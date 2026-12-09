@@ -9,7 +9,7 @@ A small card game you can play in the browser against bots or with friends.
 - Empty your hand before anyone folds: the round ends and you give back a token.
 - Points = each different card in hand once, lama = 10. Reaching 40 ends the game; lowest score wins.
 
-**Bots:** pick each opponent in *Table setup*, from *Always play* (easiest) through two card counters to the *Champion*, the *ML bot*, a neural network that taught itself by playing millions of rounds against the other bots, and the strongest, the *ML bot + look-ahead*: the same network combined with the Champion's play-outs. See [ml/](ml/) for how they were trained and tested.
+**Bots:** pick each opponent in *Table setup*, from *Always play* (easiest) through two card counters to the *Champion*, the *ML bot*, a neural network that taught itself by playing millions of rounds against the other bots, and the strongest, the *ML bot + look-ahead*: the same network combined with the Champion's play-outs. One-on-one, both ML bots use a second network that remembers your draws and plays to win the game; it beats the Champion in about 62% of games. See [ml/](ml/) for how they were trained and tested.
 
 **With friends:** press *Host a table*, then *Copy invite link* and send it. Friends open the link, type a name and press *Join*. No account needed. Players connect directly through [PeerJS](https://peerjs.com/).
 

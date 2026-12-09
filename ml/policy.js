@@ -1,9 +1,13 @@
 /* ---------- ML bot: a small neural network ----------
    The same code runs in training (Node) and in the game page.
    Input: what any player can see (own hand, top card, cards played this round,
-   each player's status, hand size and score). Output: an estimate of how many
-   points each move costs by the end of the round; the bot picks the cheapest. */
-const ML_F=48, ML_A=4;            // features; moves: play the same, play the next, draw, fold
+   each player's status, hand size and score, and the opponents' draws). Output: for
+   each move, how good it is: with 3 or 4 players, minus the points it costs by the end
+   of the round; for the 1v1 network, the chance of winning the game. Highest wins. */
+const ML_F=75, ML_A=4;            // features; moves: play the same, play the next, draw, fold
+// Features 49-75 are the opponents' moves this round (did they just draw, on which top card,
+// how many draws). A network trained on the first 48 only still works: it reads as many
+// features as it has inputs.
 function mlFeatures(v){
   const x=new Float32Array(ML_F);let k=0;
   const cnt=[0,0,0,0,0,0,0,0];for(const c of v.hand)cnt[c]++;
@@ -24,6 +28,11 @@ function mlFeatures(v){
   let inOpp=0,minSz=10;
   for(let i=0;i<v.n;i++)if(i!==v.me&&v.status[i]==='in'){inOpp++;if(v.sizes[i]<minSz)minSz=v.sizes[i]}
   x[k++]=inOpp/3;x[k++]=minSz/10;
+  // memory: for each opponent, the top card when they last drew this round, whether their
+  // last move was that draw (then they likely had nothing that fit it), and their draws
+  if(v.dtop)for(let j=1;j<=3;j++){
+    if(j<v.n){const i=(v.me+j)%v.n;if(v.dtop[i])x[k+v.dtop[i]-1]=1;x[k+7]=v.jd[i]?1:0;x[k+8]=Math.min(v.draws[i],8)/4}
+    k+=9}
   return x;
 }
 function mlLegal(v){
@@ -32,8 +41,8 @@ function mlLegal(v){
 }
 // two hidden layers with ReLU; W = {H, w1 (F*H), b1, w2 (H*H), b2, w3 (H*A), b3}
 function mlForward(W,x,keep){
-  const H=W.H,h1=new Float32Array(H),h2=new Float32Array(H),q=new Float32Array(ML_A);
-  for(let j=0;j<H;j++){let s=W.b1[j];for(let i=0;i<ML_F;i++)s+=x[i]*W.w1[i*H+j];h1[j]=s>0?s:0}
+  const H=W.H,F=W.w1.length/H,h1=new Float32Array(H),h2=new Float32Array(H),q=new Float32Array(ML_A);
+  for(let j=0;j<H;j++){let s=W.b1[j];for(let i=0;i<F;i++)s+=x[i]*W.w1[i*H+j];h1[j]=s>0?s:0}
   for(let j=0;j<H;j++){let s=W.b2[j];for(let i=0;i<H;i++)s+=h1[i]*W.w2[i*H+j];h2[j]=s>0?s:0}
   for(let a=0;a<ML_A;a++){let s=W.b3[a];for(let i=0;i<H;i++)s+=h2[i]*W.w3[i*ML_A+a];q[a]=s}
   if(keep){keep.h1=h1;keep.h2=h2}

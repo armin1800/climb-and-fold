@@ -15,6 +15,12 @@ const {Worker, isMainThread, parentPort, workerData} = require('worker_threads')
 const fs = require('fs'), path = require('path');
 const F = require('./engine').G.ML_F, A = 4;
 const NW = +(process.env.ML_WORKERS || 3), BUST = +(process.env.ML_BUST || 0);
+const NOMEM = process.env.ML_MEM === '0';   // control runs: blank the memory inputs (features 49-75)
+// ML_WINP=winp.json: with 2 players, learn the chance of winning the game after the round
+// (from the table winp.js makes) instead of the points difference. 4 * (chance - 50%), so
+// the numbers stay about as large as before.
+const WINP = process.env.ML_WINP ? JSON.parse(fs.readFileSync(process.env.ML_WINP, 'utf8')).P : null;
+const winChance = (me, opp) => me >= 40 || opp >= 40 ? (me < opp ? 1 : me === opp ? .5 : 0) : WINP[me][opp];
 
 // who sits at the table with the learner, and how often
 // (both can be changed for a run: ML_POOL='{"champion":3,...}', ML_NDIST='[0.4,0.3,0.3]' for 2, 3, 4 players)
@@ -40,7 +46,8 @@ if (!isMainThread) {
       const rec = [], starter = Math.floor(Math.random() * n);
       const pts = playRound(kinds, scores, starter, W, eps, rec), after = scores.map((s, i) => s + pts[i]);
       for (const r of rec) {
-        let y = n === 2 ? -(pts[r.seat] - pts[1 - r.seat]) / 10 : -pts[r.seat] / 10;
+        if (NOMEM) r.x.fill(0, 48);
+        let y = n === 2 ? (WINP ? 4 * (winChance(after[r.seat], after[1 - r.seat]) - .5) : -(pts[r.seat] - pts[1 - r.seat]) / 10) : -pts[r.seat] / 10;
         // going over 40 behind someone ends the game and loses it
         if (after[r.seat] >= 40 && after[r.seat] > Math.min(...after)) y -= BUST / 10;
         xs.push(r.x); as.push(r.a); ys.push(y);

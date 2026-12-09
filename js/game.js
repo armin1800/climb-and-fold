@@ -17,7 +17,7 @@ const ready=()=>!!S&&NET.role==='solo'&&!NET.join&&!NET.hostGone&&S.phase==='wai
 function idle(){newGame(readCfg(),true)}
 function deal(){
   S.round++;S.deck=shuffle(fullDeck());
-  S.players.forEach(p=>{p.hand=S.deck.splice(-6);p.status='in';p.draws=0;p.last=null});
+  S.players.forEach(p=>{p.hand=S.deck.splice(-6);p.status='in';p.draws=0;p.last=null;p.dtop=0;p.jd=0});
   S.top=S.deck.pop();S.played=[S.top];S.anyFolded=false;S.cur=S.starter;S.phase='play';S.result=null;
   log(`Round ${S.round}: ${(NET.role==='solo'&&S.starter===0)?'you start':S.players[S.starter].name+' starts'}. Top card ${NAME[S.top]}.`,'sys');
   step();
@@ -26,6 +26,7 @@ function act(i,a){
   const p=S.players[i];
   S.turn++;S.lastAct={n:S.turn,seat:i,a};
   p.last=a[0]==='play'?{t:'Played',c:a[1]}:a[0]==='draw'?{t:'Drew a card'}:{t:`Folded with ${hv(p.hand)}`};
+  p.jd=a[0]==='draw'?1:0;if(p.jd)p.dtop=S.top;   // for the ML bot: did they just draw, and on which top card
   if(a[0]==='play'){p.hand.splice(p.hand.indexOf(a[1]),1);S.top=a[1];S.played.push(a[1]);
     log(`${p.name} played ${NAME[a[1]]}.`,'',i);
     if(!p.hand.length){p.status='out';

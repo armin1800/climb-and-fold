@@ -5,7 +5,7 @@
 const fs = require('fs');
 const {G, playRound, loadW} = require('./engine');
 const [, , inF, outJs, outQ] = process.argv;
-const W = loadW(inF), H = W.H, F = G.ML_F, A = G.ML_A;
+const W = loadW(inF), H = W.H, F = W.w1.length / H, A = G.ML_A;   // F: the network's own number of inputs
 function quant(w, rows, cols) {
   const s = new Float32Array(cols), q = new Int8Array(rows * cols);
   for (let j = 0; j < cols; j++) { let m = 0; for (let i = 0; i < rows; i++) m = Math.max(m, Math.abs(w[i * cols + j])); s[j] = m / 127 || 1; }

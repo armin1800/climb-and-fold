@@ -27,13 +27,13 @@ function playRound(kinds, scores, starter, W, eps, rec) {
   const n = kinds.length, deck = G.shuffle(G.fullDeck());
   const hands = kinds.map(() => deck.splice(-6));
   let top = deck.pop(); const played = [top];
-  const status = Array(n).fill('in'), draws = Array(n).fill(0);
+  const status = Array(n).fill('in'), draws = Array(n).fill(0), dtop = Array(n).fill(0), jd = Array(n).fill(0);   // dtop: top card at each player's last draw; jd: their last move was that draw
   let anyF = false, ender = null, cur = starter, inC = n;
   while (inC) {
     if (status[cur] !== 'in') { cur = (cur + 1) % n; continue; }
     const h = hands[cur], nx = G.nextCard(top);
     const v = {me: cur, n, hand: h.slice(), top, legal: [...new Set(h.filter(c => c === top || c === nx))], canDraw: deck.length > 0 && !anyF,
-      deckSize: deck.length, sizes: hands.map(x => x.length), status: status.slice(), scores: scores.slice(), draws: draws.slice(), played: played.slice()};
+      deckSize: deck.length, sizes: hands.map(x => x.length), status: status.slice(), scores: scores.slice(), draws: draws.slice(), played: played.slice(), dtop: dtop.slice(), jd: jd.slice()};
     let act; const k = kinds[cur];
     if (k === 'ml') {
       const e = typeof eps === 'number' ? eps : 0;
@@ -50,11 +50,14 @@ function playRound(kinds, scores, starter, W, eps, rec) {
       if (!v.legal.includes(act[1])) throw new Error('illegal move by ' + (k.W ? 'an earlier network' : k));
       h.splice(h.indexOf(act[1]), 1); top = act[1]; played.push(top);
       if (!h.length) { status[cur] = 'out'; inC--; if (!anyF) { ender = cur; break; } }
-    } else if (act[0] === 'draw') { if (!v.canDraw) throw new Error('bad draw'); h.push(deck.pop()); draws[cur]++; }
+    } else if (act[0] === 'draw') { if (!v.canDraw) throw new Error('bad draw'); h.push(deck.pop()); draws[cur]++; dtop[cur] = top; }
     else { status[cur] = 'folded'; anyF = true; inC--; }
+    jd[cur] = act[0] === 'draw' ? 1 : 0;
     cur = (cur + 1) % n;
   }
-  return kinds.map((_, i) => (i === ender ? -G.tokenBack(scores[i]) : 0) + (hands[i].length ? G.hv(hands[i]) : 0));
+  const pts = kinds.map((_, i) => (i === ender ? -G.tokenBack(scores[i]) : 0) + (hands[i].length ? G.hv(hands[i]) : 0));
+  pts.ender = ender;   // who went out first (gave a token back), or null
+  return pts;
 }
 // A whole game (first to 40 ends it); returns final scores.
 function playGame(kinds, W) {
