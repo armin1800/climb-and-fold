@@ -1,12 +1,16 @@
 /* Train the ML bot by playing rounds against the game's bots and against itself.
-   Method: Deep Monte Carlo. The network guesses, for each move, the points it
-   will end the round with (2 players: its points minus the opponent's; 3-4
-   players: its own points). After each round, every move the network made is
-   compared with what really happened, and the network is nudged toward it.
+   Method: Deep Monte Carlo. The network guesses, for each move, the points it will end
+   the round with (2 players: its points minus the opponent's; 3-4 players: its own).
+   After each round, every move the network made is compared with what really happened,
+   and the network is nudged toward it.
+   ML_BUST=40 adds a penalty of 40 points for a round that takes it to 40 or more while
+   someone else is lower (which loses the game). Tried on 9 December: it went over 40 less
+   often but didn't win more, so the game's network was trained without it (see README.md).
    Usage: node train.js <minutes> <outdir> [start-weights.json] */
 const {Worker, isMainThread, parentPort, workerData} = require('worker_threads');
 const fs = require('fs'), path = require('path');
-const F = 48, A = 4;
+const F = require('./engine').G.ML_F, A = 4;
+const NW = +(process.env.ML_WORKERS || 3), BUST = +(process.env.ML_BUST || 0);
 
 // who sits at the table with the learner, and how often
 // (both can be changed for a run: ML_POOL='{"champion":3,...}', ML_NDIST='[0.4,0.3,0.3]' for 2, 3, 4 players)
@@ -27,10 +31,12 @@ if (!isMainThread) {
       const n = pickN(), me = Math.floor(Math.random() * n);
       const kinds = Array.from({length: n}, (_, i) => i === me ? 'ml' : pickOpp());
       const scores = Array.from({length: n}, () => Math.random() < .15 ? 0 : Math.floor(Math.random() * 40));
-      const rec = [];
-      const pts = playRound(kinds, scores, Math.floor(Math.random() * n), W, eps, rec);
+      const rec = [], starter = Math.floor(Math.random() * n);
+      const pts = playRound(kinds, scores, starter, W, eps, rec), after = scores.map((s, i) => s + pts[i]);
       for (const r of rec) {
-        const y = n === 2 ? -(pts[r.seat] - pts[1 - r.seat]) / 10 : -pts[r.seat] / 10;
+        let y = n === 2 ? -(pts[r.seat] - pts[1 - r.seat]) / 10 : -pts[r.seat] / 10;
+        // going over 40 behind someone ends the game and loses it
+        if (after[r.seat] >= 40 && after[r.seat] > Math.min(...after)) y -= BUST / 10;
         xs.push(r.x); as.push(r.a); ys.push(y);
       }
       rounds++;
@@ -46,7 +52,11 @@ if (!isMainThread) {
   const H = 128;
   const he = (fan, n) => Float32Array.from({length: n}, () => { let u = 0, v = 0; while (!u) u = Math.random(); v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v) * Math.sqrt(2 / fan); });
   let W;
-  if (startW) W = require('./engine').loadW(startW);
+  if (startW) {
+    W = require('./engine').loadW(startW);
+    // a start network with fewer inputs: the new inputs start with zero weights
+    const rows = W.w1.length / H; if (rows < F) { const w1 = new Float32Array(F * H); w1.set(W.w1); W.w1 = w1; console.log(`start network has ${rows} inputs, padded to ${F}`); }
+  }
   else W = {H, w1: he(F, F * H), b1: new Float32Array(H), w2: he(H, H * H), b2: new Float32Array(H), w3: he(H, H * A).map(v => v * .1), b3: new Float32Array(A)};
   const KEYS = ['w1', 'b1', 'w2', 'b2', 'w3', 'b3'];
   const M = {}, V = {}, Gr = {}; for (const k of KEYS) { M[k] = new Float32Array(W[k].length); V[k] = new Float32Array(W[k].length); Gr[k] = new Float32Array(W[k].length); }
@@ -58,7 +68,7 @@ if (!isMainThread) {
   const epsNow = () => Math.max(E1, E0 - (E0 - E1) * minutes() / (MIN * .7));
   const workers = [];
   const share = () => { for (const w of workers) w.postMessage({W: {H: W.H, w1: W.w1, b1: W.b1, w2: W.w2, b2: W.b2, w3: W.w3, b3: W.b3}, eps: epsNow()}); };
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < NW; i++) {
     const w = new Worker(__filename);
     w.on('message', m => {
       const k = m.a.length;

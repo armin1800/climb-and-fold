@@ -23,7 +23,7 @@ A small card game you can play in the browser against bots or with friends.
 
 **Leaving an online game:** if someone closes the page or loses the connection, their seat says *Left* and the Champion bot plays it for the rest of the game.
 
-**Report:** [docs/report.pdf](docs/report.pdf) covers the latest update: pause, the bug fixes, and how strong the ML bot is.
+**Reports:** [docs/report-2.pdf](docs/report-2.pdf) (9 December: Settings, your own cards and sounds, leaving an online game, the ML bot near 40, bug fixes) and [docs/report.pdf](docs/report.pdf) (8 December: pause, bug fixes, how strong the ML bot is).
 
 ## Files
 
