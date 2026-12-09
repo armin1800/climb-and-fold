@@ -47,3 +47,38 @@ function mlChoose(W,v,eps){
   return a;
 }
 const mlAction=(v,a)=>a===0?['play',v.top]:a===1?['play',nextCard(v.top)]:a===2?['draw']:['fold'];
+
+/* ---------- ML bot + look-ahead ----------
+   Two estimates of what each move costs, averaged: the network's, and the Champion's (deal the
+   hidden cards at random 120 times and play the round out with simple rules). The network has
+   learned what the table tells about the others' hands; the play-outs see this exact position.
+   Together they beat either alone at 3 or 4 players. At 2 players the play-outs only made it
+   weaker (the network already plays to beat the one opponent), so there it is the ML bot. */
+function mlPlus(W,v){
+  if(v.n===2)return mlChoose(W,v,0);
+  const ok=mlLegal(v),opts=[0,1,2,3].filter(i=>ok[i]);
+  if(opts.length===1)return opts[0];
+  const cnt=[0,8,8,8,8,8,8,8];for(const c of v.hand)cnt[c]--;for(const c of v.played)cnt[c]--;
+  const pool=[];for(let c=1;c<=7;c++)for(let k=0;k<cnt[c];k++)pool.push(c);
+  const others=v.sizes.reduce((a,b)=>a+b,0)-v.hand.length;
+  if(pool.length!==others+v.deckSize)return mlChoose(W,v,0);
+  const me=v.me,anyF0=v.status.some(s=>s==='folded');
+  const score=r=>(r.hands[me].length?hv(r.hands[me]):0)-(me===r.ender?tokenBack(v.scores[me]):0);
+  const tot=opts.map(()=>0),N=120,start=(me+1)%v.n;
+  for(let s=0;s<N;s++){
+    shuffle(pool);let k=0;const hands=[];
+    for(let i=0;i<v.n;i++){if(i===me)hands.push(v.hand.slice());else{hands.push(pool.slice(k,k+v.sizes[i]));k+=v.sizes[i]}}
+    const deck=pool.slice(k);
+    opts.forEach((a,j)=>{
+      const hd=hands.map(h=>h.slice()),dk=deck.slice(),st=v.status.slice();let anyF=anyF0,top=v.top,r=null;
+      if(a<2){const c=a===0?top:nextCard(top);hd[me].splice(hd[me].indexOf(c),1);top=c;
+        if(!hd[me].length){st[me]='out';if(!anyF)r={hands:hd,ender:me}}}
+      else if(a===2)hd[me].push(dk.pop());
+      else{st[me]='folded';anyF=true}
+      tot[j]+=score(r||finish(hd,dk,top,st,anyF,start,me,8,8));
+    });
+  }
+  const q=mlForward(W,mlFeatures(v));
+  let b=-1,bv=1e9;opts.forEach((a,j)=>{const val=(tot[j]/N-10*q[a])/2;if(val<bv){bv=val;b=a}});
+  return b;
+}

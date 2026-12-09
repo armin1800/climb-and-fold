@@ -12,16 +12,16 @@ function build() {
   // each thread writes its own copy and renames it into place, so threads never read a half-written file
   const out = path.join(__dirname, '_gen.js'), tmp = out + '.' + process.pid + '-' + require('worker_threads').threadId + '.tmp';
   fs.writeFileSync(tmp, head + '\n' + bots + '\n' + policy +
-    '\nmodule.exports={botMove,hv,nextCard,fullDeck,shuffle,tokenBack,mlFeatures,mlLegal,mlForward,mlChoose,mlAction,ML_F,ML_A};');
+    '\nmodule.exports={botMove,hv,nextCard,fullDeck,shuffle,tokenBack,mlFeatures,mlLegal,mlForward,mlChoose,mlAction,mlPlus,ML_F,ML_A};');
   fs.renameSync(tmp, out);
   return require(out);
 }
 const G = build();
 
-/* One round. kinds[i] is a bot name, 'ml', 'random' or {W}. For ml seats the network W
-   picks moves (eps = chance of a random legal move while training); a {W} seat plays a
-   fixed copy of a network (an earlier version, in self-play); a 'random' seat picks any
-   allowed move at random. When rec is given, each ml decision is stored as {seat, x, a}.
+/* One round. kinds[i] is a bot name, 'ml', 'mlplus', 'random' or {W}. For ml seats the network W
+   picks moves (eps = chance of a random legal move while training); an mlplus seat uses W
+   together with the Champion's play-outs; a {W} seat plays a fixed copy of a network (an
+   earlier version, in self-play); a 'random' seat picks any allowed move at random. When rec is given, each ml decision is stored as {seat, x, a}.
    Returns the points each seat takes. */
 function playRound(kinds, scores, starter, W, eps, rec) {
   const n = kinds.length, deck = G.shuffle(G.fullDeck());
@@ -41,6 +41,7 @@ function playRound(kinds, scores, starter, W, eps, rec) {
       if (rec) rec.push({seat: cur, x: G.mlFeatures(v), a});
       act = G.mlAction(v, a);
     } else if (k && k.W) act = G.mlAction(v, G.mlChoose(k.W, v, 0));
+    else if (k === 'mlplus') act = G.mlAction(v, G.mlPlus(W, v));   // the network with the Champion's play-outs
     else if (k === 'random') {
       const opts = v.legal.map(c => ['play', c]); if (v.canDraw) opts.push(['draw']); opts.push(['fold']);
       act = opts[Math.floor(Math.random() * opts.length)];

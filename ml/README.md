@@ -1,6 +1,6 @@
 # ML bot
 
-The *ML bot (neural network)* in the game is a small neural network that taught itself the game by playing against the other bots and against itself.
+The *ML bot (neural network)* in the game is a small neural network that taught itself the game by playing against the other bots and against itself. The *ML bot + look-ahead* uses the same network and adds the Champion's play-outs; it is the strongest bot (see [ML bot + look-ahead](#ml-bot--look-ahead-run-7-9-december-stronger-with-3-or-4-players)).
 
 **What it sees:** only what a human player sees. That is its own hand, the top card, the cards played this round, the deck size, and each player's status, hand size and score (48 numbers in all, see `mlFeatures` in `policy.js`).
 
@@ -113,14 +113,53 @@ Self-play came close, but it is weaker against these bots: by 4 to 6 points one-
 ML_POOL='{"ml":1,"past":1}' ML_WARM=2 ML_SNAP=1 node ml/train.js 40 ml/runs/sp1
 ```
 
+## ML bot + look-ahead (run 7, 9 December): stronger with 3 or 4 players
+
+The ML bot answers from memory. The Champion thinks about the exact position in front of it: for each move, it deals the hidden cards at random 120 times and plays the round out with simple rules. The new bot, *ML bot + look-ahead* in the game, does both. It averages the network's guess for each move with the Champion's play-out result and picks the cheapest move (`mlPlus` in `policy.js`).
+
+Three ways of adding a look-ahead were tried. Win rate against a full table of Champions (chance moves a cell by about ±1.5 points at 3,000 games, ±3 at 1,000):
+
+| Version | 2 players | 3 players | 4 players |
+|---|---|---|---|
+| ML bot alone (6,000 games) | 58.4% | 33.8% | 24.4% |
+| Look one move ahead, the network judges what comes next (2,000 games) | 45.3% | 33.8% | 24.3% |
+| Play-outs where everyone plays like the network (1,000 games, too slow for 4) | 50.1% | 29.9% | |
+| Average: 25% play-outs, 75% network (3,000 games) | 58.9% | 34.0% | 25.0% |
+| Average: half and half | 58.0% | 34.8% | 27.6% |
+| Average: 75% play-outs, 25% network | 54.8% | 34.2% | 26.4% |
+| Play-outs only, like the Champion | 49.8% | 33.6% | 24.8% |
+| Fair share | 50.7% | 34.3% | 26.1% |
+
+The first two lost what the network is good at. It has learned what the table tells about the others' hands, and positions built from randomly dealt hands throw that away. The average keeps both: the network's reading of the table, and the play-outs' view of this exact position. Half and half was best with 3 or 4 players. With 2 players, the more weight on the play-outs, the weaker it got. Fresh games confirmed it (55.9% against the ML bot's 58.4%, 6,000 games), so with 2 players the new bot uses the network alone and plays exactly like the ML bot.
+
+**Fresh games** (not used to choose the version), against a full table of each bot:
+
+| Opponents | 3 players: ML bot / + look-ahead | 4 players: ML bot / + look-ahead |
+|---|---|---|
+| Champion (6,000 games) | 33.8% / 34.0% | 24.4% / 26.2% |
+| Always play (2,000 games) | 66.5% / 69.5% | 47.6% / 53.5% |
+| Threshold 8 | 49.1% / 53.5% | 37.6% / 39.8% |
+| Watch the opponents | 50.5% / 49.5% | 39.6% / 41.8% |
+| Card counter (own points) | 49.3% / 51.5% | 37.2% / 40.7% |
+| Card counter (relative) | 50.1% / 49.7% | 37.0% / 40.1% |
+| Fair share | 34% | 26% |
+
+Against a full table of ML bots (4,000 games) it won 36.5% with 3 players and 27.8% with 4, against a fair share of 34.2% and 25.9%. With 4 players it now plays level with the Champion instead of below it. Against the Champion with 4 players it went over 40 in 32.5% of games, down from 36.9%. With 3 players it gains a little. In the spot near 40 (`danger.js`, 4,000 games) it went over 40 in 27.6% (3 players) and 30.4% (4 players), and won 6.4% and 1.7%, about the same as the ML bot and the Champion.
+
+So it is the strongest bot: ahead of the Champion one-on-one (as the ML bot), level with it at 3 and 4 players, and ahead of every other bot. A move takes about 1 ms in Node and a few ms in the browser, like the Champion.
+
+```bash
+ME=mlplus node ml/eval.js ml/model.json 2000 champion 3,4
+```
+
 ## Files
 
 | File | What it does |
 |---|---|
-| `policy.js` | Features, network and move choice. The same code runs in the page. |
+| `policy.js` | Features, network and move choice, and the look-ahead (`mlPlus`). The same code runs in the page. |
 | `engine.js` | Plays rounds and games in Node, using the rules and bots from the game's own `../js/rules.js` and `../js/bots.js`. |
 | `train.js` | Training: 3 threads play rounds, the main thread learns. |
-| `eval.js` | Whole games against a full table of each bot, with win rate, fair share, and how often the ML bot went over 40. |
+| `eval.js` | Whole games against a full table of each bot, with win rate, fair share, and how often the ML bot went over 40. `ME=mlplus` tests the ML bot + look-ahead. |
 | `danger.js` | The ML bot (or any bot, with `ME=champion`) starts close to 40 with the others far behind; how often it goes over 40 in that round, and how often it still wins. |
 | `export.js` | Packs the weights and checks the packed network still picks the same moves. |
 | `install.js` | Writes the network and weights into `../js/ml.js`, and the ML bot's entry into `../js/bots.js`. |

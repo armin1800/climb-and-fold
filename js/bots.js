@@ -1,7 +1,8 @@
 /* The bots. Apart from view(), which reads the live game, no page code here:
    ml/engine.js loads this file in Node, so the ML bot trains against these same bots. */
 const BOTS={
-  champion:{label:'Champion (strongest)',short:'Champion',desc:'The strongest bot from the simulations. On every turn it tries each move it could make (each card it can play, drawing, folding) and plays the rest of the round out 120 times with the hidden cards dealt at random, then picks the move with the best average. Against one opponent it plays to beat you; with more players it keeps its own points as low as possible.'},
+  mlplus:{label:'ML bot + look-ahead (strongest)',short:'ML + look-ahead',desc:'The ML bot with a look-ahead, the strongest bot. With 3 or 4 players, for each move it could make it asks the neural network what the move will cost, and also plays the rest of the round out 120 times with the hidden cards dealt at random, like the Champion. It averages the two and picks the cheapest move. Against one opponent it plays exactly like the ML bot, which is already the best there.'},
+  champion:{label:'Champion',short:'Champion',desc:'The strongest of the hand-written bots. On every turn it tries each move it could make (each card it can play, drawing, folding) and plays the rest of the round out 120 times with the hidden cards dealt at random, then picks the move with the best average. Against one opponent it plays to beat you; with more players it keeps its own points as low as possible.'},
   ml:{label:'ML bot (neural network)',short:'ML bot',desc:"A small neural network that taught itself the game by playing 4.6 million rounds against the other bots and against itself. It sees only what you see: its own hand, the cards played this round, and everyone’s hand sizes and scores. For each move it predicts the points it will end the round with, and picks the best. Against one opponent it plays to beat you; with more players it keeps its own points low."},
   counterRel:{label:'Card counter (relative)',short:'Card counter · relative',desc:'Tracks every card played, then simulates the rest of the round 60 times before choosing to draw or fold. Counts blocking you as a gain, so it folds to trap big hands. Strongest against careful players.'},
   counterOwn:{label:'Card counter (own points)',short:'Card counter · own points',desc:'Tracks every card played and simulates the round like the relative counter, but only cares about its own points. Strongest against players who rarely fold.'},
@@ -86,6 +87,7 @@ function champion(v){
 }
 function botMove(kind,v){
   if(kind==='ml')return mlAction(v,mlChoose(ML_W,v,0));
+  if(kind==='mlplus')return mlAction(v,mlPlus(ML_W,v));
   if(kind==='champion')return champion(v);
   if(v.legal.length)return['play',pick(v.legal)];
   if(!v.canDraw)return['fold'];

@@ -1,5 +1,6 @@
 /* Put the ML bot into the game (re-runnable): writes js/ml.js, and the ML bot's
-   entry in js/bots.js.
+   entry in js/bots.js. The ML bot + look-ahead (mlplus) uses the same network, so it
+   follows along; its menu entry is written by hand in js/bots.js.
    Usage: node install.js <snippet.js> <rounds trained, e.g. "5 million"> [game folder] */
 const fs = require('fs'), path = require('path');
 const [, , snipF, rounds, rootArg] = process.argv;
@@ -13,5 +14,6 @@ const entry = `  ml:{label:'ML bot (neural network)',short:'ML bot',desc:${JSON.
 bots = bots.replace(/  ml:\{label:'ML bot[^\n]*\n/, '');
 bots = bots.replace(/(  champion:\{label:[^\n]*\n)/, '$1' + entry);
 if (!bots.includes("if(kind==='ml')")) bots = bots.replace("function botMove(kind,v){\n", "function botMove(kind,v){\n  if(kind==='ml')return mlAction(v,mlChoose(ML_W,v,0));\n");
+if (!bots.includes("if(kind==='mlplus')")) bots = bots.replace("  if(kind==='ml')return mlAction(v,mlChoose(ML_W,v,0));\n", "$&  if(kind==='mlplus')return mlAction(v,mlPlus(ML_W,v));\n");
 fs.writeFileSync(botsF, bots);
 console.log('installed into', mlF, (fs.statSync(mlF).size / 1024).toFixed(0), 'KB, and', botsF);
