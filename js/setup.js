@@ -20,7 +20,7 @@ function useNames(ns){if(Array.isArray(ns))BOTN=ns.concat(NAMES.filter(n=>!ns.in
 function setBots(types){$('nopp').value=String(types.length);botSelects(types);if(ready())idle();lobbyUI();render()}
 function addBot(){const t=curBots();if(t.length>=NAMES.length)return;t.push('');setBots(t)}
 function removeBot(k){const t=curBots();if(t.length<2||k<0||k>=t.length)return;t.splice(k,1);BOTN.push(BOTN.splice(k,1)[0]);setBots(t)}
-function setBotType(k,v){const sel=$('b'+k);if(!sel||!BOTS[v])return;sel.value=v;descs();lobbyUI();render()}
+function setBotType(k,v){const sel=$('b'+k);if(!sel||!BOTS[v])return;sel.value=v;descs();if(ready())idle();lobbyUI();render()}
 $('nopp').addEventListener('change',()=>botSelects(curBots()));
 $('botsel').addEventListener('change',descs);
 $('start').addEventListener('click',()=>{if(NET.role==='solo')newGame(readCfg());else if(NET.role==='host')hostStart();toTable()});

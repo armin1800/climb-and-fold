@@ -141,10 +141,10 @@ function introHTML(){
     <p class="sub">Type your name and press Join. The host starts the game once everyone is in.</p>
     <div class="irow"><input id="iname" maxlength="16" autocomplete="nickname" placeholder="Your name" aria-label="Your name" value="${esc(localGet('mpname'))}"><button class="primary" id="ijoin">Join table ${esc(inv.toUpperCase())}</button></div>
     <div class="acts"><button id="sgo">Play the bots instead</button></div>`;
-  const rows=`<li><span class="dot"></span><b>You</b></li>`+c.bots.map((k,i)=>`<li class="bot"><span class="dot"></span><b>${esc((c.names&&c.names[i])||NAMES[i])}</b><span class="st">bot · ${esc(BOTS[k].short)}</span></li>`).join('');
+  const rows=`<li><span class="dot"></span><b>You</b></li>`+botRowsHTML(c.bots.length);
   return `<h2>Ready to play?</h2>
     <ul class="lob">${rows}</ul>
-    <p class="sub">${clk}. Change the bots and the clock in Table setup.</p>
+    <p class="sub">${clk}. The clock and the bots’ speed are in Table setup.</p>
     <div class="acts go"><button class="primary" id="sgo">Start game</button></div>
     <div class="acts"><button id="schange">Change the table</button><button id="sfriends">Play with friends</button></div>`;
 }

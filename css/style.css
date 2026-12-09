@@ -452,3 +452,4 @@ html.calm .block,html.calm .tclock.low.mine,html.calm .lob .wait .dot,html.calm 
 html.calm .tclock .arc,html.calm .hand .card,html.calm .seat .back,html.calm .tog input,html.calm .tog input::after{transition:none}
 html.calm .hand .card.ok:hover,html.calm .hand .card.pl:hover{transform:none}
 @media(max-width:480px){.card.prev{width:36px;height:50px;font-size:21px;border-radius:6px}.card.prev::before,.card.prev::after{font-size:8px}#settings .preview{gap:4px}#settings>*{padding-left:14px;padding-right:14px}}
+@media(orientation:landscape) and (max-height:520px){.lob .bot .st{display:none}.lob .bot .lbtype{margin-left:auto;flex:1 1 auto;max-width:none}}

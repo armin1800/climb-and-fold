@@ -33,6 +33,16 @@ async function enter(code,role){
 const WHY={server_unreachable:'Couldn’t reach the matchmaking server (PeerJS). This network may block it. Try another network, such as mobile data.',
   no_table:'There is no open table with this code. Check the code, and that the host still has the page open with the table.',
   direct_failed:'The table was found, but this device and the host’s can’t connect directly. A strict network (company or school Wi-Fi) usually causes this. Try again with both devices on mobile data or home Wi-Fi.'};
+/* the bots' rows, each with a type menu and a red × to remove it, then "+ Add bot":
+   in the host's lobby (count: the seats nobody has taken) and on the start screen */
+function botRowsHTML(count){
+  const n=+$('nopp').value, bots=readCfg().bots;let rows='';
+  for(let i=0;i<count;i++)rows+=`<li class="bot"><span class="dot"></span><b>${esc(BOTN[i])}</b><span class="st">bot</span>
+      <select class="lbtype" data-i="${i}" aria-label="${esc(BOTN[i])}: type of bot">${Object.entries(BOTS).map(([k,b])=>`<option value="${k}"${bots[i]===k?' selected':''}>${esc(b.short)}</option>`).join('')}</select>
+      ${n>1?`<button class="lbx" data-i="${i}" aria-label="Remove ${esc(BOTN[i])}" title="Remove ${esc(BOTN[i])}">×</button>`:'<span class="lbx" aria-hidden="true"></span>'}</li>`;
+  if(n<NAMES.length)rows+=`<li class="lbadd"><button id="laddbot">+ Add bot</button></li>`;
+  return rows;
+}
 function lobbyHTML(){
   const J=NET.join;
   if(J){
@@ -52,11 +62,7 @@ function lobbyHTML(){
       ?`<li class="bad"><span class="dot"></span><b>Someone</b><span class="st">couldn’t connect: a network blocks direct connections</span></li>`
       :`<li class="wait"><span class="dot"></span><b>Someone</b><span class="st">connecting…</span></li>`).join('');
     // the bots filling the empty seats: pick each one's type, remove it (×), or add one
-    const n=+$('nopp').value, bots=readCfg().bots;
-    for(let i=0;i<n+1-ps.length;i++)rows+=`<li class="bot"><span class="dot"></span><b>${esc(BOTN[i])}</b><span class="st">bot</span>
-      <select class="lbtype" data-i="${i}" aria-label="${esc(BOTN[i])}: type of bot">${Object.entries(BOTS).map(([k,b])=>`<option value="${k}"${bots[i]===k?' selected':''}>${esc(b.short)}</option>`).join('')}</select>
-      ${n>1?`<button class="lbx" data-i="${i}" aria-label="Remove ${esc(BOTN[i])}" title="Remove ${esc(BOTN[i])}">×</button>`:'<span class="lbx" aria-hidden="true"></span>'}</li>`;
-    if(n<NAMES.length)rows+=`<li class="lbadd"><button id="laddbot">+ Add bot</button></li>`;
+    rows+=botRowsHTML(+$('nopp').value+1-ps.length);
   }
   const total=+$('nopp').value+1, over=host&&ps.length>total;
   return `<div class="lobhead"><h2>Table</h2><span class="lobcode">${esc(NET.code.toUpperCase())}</span></div>
@@ -136,8 +142,8 @@ $('panel').addEventListener('click',e=>{const id=e.target.id;
   if(id==='lcopy')copyInvite(e.target,$('llink'));
   else if(id==='lstart')hostStart();
   else if(id==='lleave'||id==='lbots'){NET.join=null;NET.hostGone=false;leave(id==='lbots')}
-  else if(NET.role==='host'&&id==='laddbot'){addBot();const s=document.querySelectorAll('.lbtype');(s[s.length-1]||$('lstart')).focus()}
-  else if(NET.role==='host'&&e.target.closest('.lbx[data-i]')){removeBot(+e.target.closest('.lbx').dataset.i);($('laddbot')||$('lstart')).focus()}
+  else if((NET.role==='host'||ready())&&id==='laddbot'){addBot();const s=document.querySelectorAll('.lbtype');(s[s.length-1]||$('lstart')||$('sgo')).focus()}
+  else if((NET.role==='host'||ready())&&e.target.closest('.lbx[data-i]')){removeBot(+e.target.closest('.lbx').dataset.i);($('laddbot')||$('lstart')||$('sgo')).focus()}
   else if(id==='lretry'){const J=NET.join;NET.join=null;enter(J.role==='host'?newCode():J.code,J.role)}
   else if(id==='sgo'){NET.invite='';newGame(readCfg());toTable()}
   else if(id==='resume')resumeGame();
@@ -145,7 +151,7 @@ $('panel').addEventListener('click',e=>{const id=e.target.id;
   else if(id==='sfriends')flashBox($('mpbox'),$('mpname'));
   else if(id==='ijoin')joinInvite()});
 $('panel').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='iname')joinInvite()});
-$('panel').addEventListener('change',e=>{if(NET.role==='host'&&e.target.classList.contains('lbtype')){const i=e.target.dataset.i;setBotType(+i,e.target.value);
+$('panel').addEventListener('change',e=>{if((NET.role==='host'||ready())&&e.target.classList.contains('lbtype')){const i=e.target.dataset.i;setBotType(+i,e.target.value);
   const s=document.querySelector(`.lbtype[data-i="${i}"]`);if(s)s.focus()}});
 $('panel').addEventListener('input',e=>{if(e.target.id==='iname')$('mpname').value=e.target.value});
 ['nopp','tclock'].forEach(id=>$(id).addEventListener('change',()=>{if(ready())idle()}));
