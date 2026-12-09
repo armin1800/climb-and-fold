@@ -67,19 +67,25 @@ function render(){
   const me=S.players[ME]||{hand:[],score:0,status:'out'}, myTurn=playing&&S.cur===ME&&me.status==='in'&&!busy;
   const nx=nextCard(S.top), legal=new Set(me.hand.filter(c=>c===S.top||c===nx));
   let hide=busy?flying:null;   // keep the card you played out of your hand until the move is done
-  $('hand').innerHTML=S.phase==='wait'?'<span class="kind">Cards are dealt when the game starts.</span>':me.hand.length?me.hand.slice().sort((a,b)=>a-b).map(c=>{const ok=myTurn&&legal.has(c);
+  // Help on: the cards that fit are outlined and only they can be picked. Help off: every card
+  // can be picked on your turn, and one that doesn't fit bounces back (setup.js)
+  const help=SET.help;
+  $('hand').innerHTML=S.phase==='wait'?'<span class="kind">Cards are dealt when the game starts.</span>':me.hand.length?me.hand.slice().sort((a,b)=>a-b).map(c=>{const ok=myTurn&&legal.has(c),can=help?ok:myTurn;
       const gone=hide===c?(hide=null,' gone'):'';
-      return cardHTML(c,(ok?'ok':myTurn?'no':'')+gone,ok?`data-play="${c}" aria-label="Play ${NAME[c]}"`:'disabled')}).join('')
+      return cardHTML(c,(help?(ok?'ok':myTurn?'no':''):myTurn?'pl':'')+gone,can?`data-play="${c}" aria-label="Play ${c===L?'the lama':NAME[c]}"`:'disabled')}).join('')
     :'<span class="kind">No cards in hand</span>';
+  trackerUI(me);
   const mine=playing&&S.cur===ME&&me.status==='in';
   document.querySelector('.me').classList.toggle('myturn',mine);$('yturn').classList.toggle('off',!mine);
   fitHand();fitTable();glide(was);
   if(S.phase==='play'&&prevPhase!=='play')toTable();
+  noticeChanges(mine);
   prevPhase=S.phase;
   $('mychips').innerHTML=chips(me.score)+`<span class="score">${me.score} pts · hand worth ${hv(me.hand)}</span>`;
   const tag=$('mytag');tag.className='tag '+me.status+(me.status==='in'?' off':'');tag.textContent=me.status==='out'?'out':'folded';
   $('draw').disabled=!(myTurn&&S.deck.length&&!S.anyFolded);
   $('fold').disabled=!myTurn;
+  const hb=$('hintb');hb.hidden=!hintOn();hb.disabled=!myTurn;
   const pb=$('pauseb');pb.hidden=!canPause();pb.querySelector('span').textContent=S.paused?'Resume':'Pause';
   pb.setAttribute('aria-pressed',S.paused?'true':'false');
   let m='';
@@ -89,6 +95,8 @@ function render(){
   else if(S.phase==='wait')m=NET.role==='host'?'Waiting for players<small>Share the code, then press Start the game.</small>':NET.role==='client'?'Waiting for the host<small>The game starts when the host presses Start.</small>':'Ready<small>Press Start game.</small>';
   else if(ME<0)m=`Watching<small>${esc(S.players[S.cur].name)} is playing. You can join the next game.</small>`;
   else if(!playing)m='Round over';
+  else if(myTurn&&NOTE2.text&&NOTE2.until>Date.now()&&NOTE2.turn===S.turn)m=NOTE2.text;
+  else if(myTurn&&!help)m=`Your turn<small>Play a card${S.deck.length&&!S.anyFolded?', draw,':''} or fold.</small>`;
   else if(myTurn)m=legal.size?`Your turn<small>Play ${NAME[S.top]} or ${NAME[nx]}, draw, or fold.</small>`
     :`Your turn<small>No card fits on ${NAME[S.top]}. ${S.deck.length&&!S.anyFolded?'Draw or fold.':'You have to fold.'}</small>`;
   else if(me.status!=='in')m=`${esc(S.players[S.cur].name)} is thinking…<small>You are ${me.status==='out'?'out':'folded'} this round.</small>`;
@@ -141,3 +149,46 @@ function introHTML(){
 }
 function flashBox(b,f){b.scrollIntoView({behavior:calm()?'auto':'smooth',block:'center'});if(f)f.focus({preventScroll:true});
   b.animate&&!calm()&&b.animate([{boxShadow:'0 0 0 0 rgba(255,201,74,0)'},{boxShadow:'0 0 0 4px rgba(255,201,74,.9)'},{boxShadow:'0 0 0 0 rgba(255,201,74,0)'}],{duration:1400})}
+/* ---------- what changed since the last redraw: sounds and your stats ----------
+   Worked out here rather than where moves happen, so a guest's page (which only gets
+   the host's updates) hears and counts the same things as the host's. */
+let heard={n:-1,mine:false,sec:-1};
+function noticeChanges(mine){
+  const la=S.lastAct;
+  if(la&&la.n!==heard.n&&S.phase!=='wait'){heard.n=la.n;const p=S.players[la.seat];
+    if(la.a&&la.a[0]==='play')sound.play(p&&p.status==='out'?'out':'play');else if(la.a)sound.play(la.a[0])}
+  if(!la)heard.n=-1;
+  if(mine&&!heard.mine)sound.play('turn');
+  heard.mine=mine;
+  if(prevPhase==='play'&&(S.phase==='roundEnd'||S.phase==='over')){
+    noteRound(S.result?S.result.ender:null);
+    if(S.phase==='over'){noteGame();const sc=S.players.map(p=>p.score);setTimeout(()=>sound.play(ME>=0&&sc[ME]===Math.min(...sc)?'win':'lose'),350)}
+    else setTimeout(()=>sound.play('round'),350);
+  }
+}
+/* ---------- a note in the message box for a few seconds: a card that doesn't fit, a hint ---------- */
+const NOTE2={text:'',until:0,turn:-1};
+function note(text,ms){NOTE2.text=text;NOTE2.until=Date.now()+(ms||2600);NOTE2.turn=S.turn;render();
+  clearTimeout(note.t);note.t=setTimeout(()=>{if(S)render()},(ms||2600)+30)}
+/* ---------- the card tracker (Settings > Help): cards not seen yet this round ----------
+   8 of each card, less the ones played this round and the ones in your hand */
+function trackerUI(me){
+  const el=$('tracker'), on=SET.tracker&&S.phase!=='wait'&&ME>=0;
+  el.hidden=!on;if(!on)return;
+  const seen=[0,0,0,0,0,0,0,0];
+  if(S.playedCnt)S.playedCnt.forEach((k,i)=>seen[i+1]+=k);else S.played.forEach(c=>seen[c]++);
+  me.hand.forEach(c=>seen[c]++);
+  const html='<span class="tlab">Not seen yet</span>'+[1,2,3,4,5,6,7].map(c=>`<span class="tk${8-seen[c]<=0?' none':''}">${miniHTML(c)}<b>${Math.max(0,8-seen[c])}</b></span>`).join('');
+  if(el.dataset.k!==html){el.dataset.k=html;el.innerHTML=html}
+  el.setAttribute('aria-label','Cards not seen yet: '+[1,2,3,4,5,6,7].map(c=>`${Math.max(0,8-seen[c])} of ${c===L?'the lama':NAME[c]}`).join(', '));
+}
+/* ---------- hint (Settings > Help): the Champion's move for your cards, in games against bots ---------- */
+const hintOn=()=>SET.hint&&NET.role==='solo'&&ME>=0;
+function showHint(){
+  if(!S||S.phase!=='play'||S.cur!==ME||busy||S.paused||!hintOn())return;
+  const a=champion(view(ME)), say=a[0]==='play'?`play ${a[1]===L?'the lama':NAME[a[1]]}`:a[0]==='draw'?'draw a card':'fold';
+  note(`Hint<small>The Champion would ${say}.</small>`,4000);
+  const el=a[0]==='play'?document.querySelector(`#hand .card[data-n="${NAME[a[1]]}"]:not(.gone)`):$(a[0]==='draw'?'draw':'fold');
+  if(el&&!calm())el.animate([{boxShadow:'0 0 0 0 rgba(255,201,74,0)'},{boxShadow:'0 0 0 6px rgba(255,201,74,.95)'},{boxShadow:'0 0 0 0 rgba(255,201,74,0)'}],{duration:900,iterations:2});
+}
+

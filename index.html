@@ -2,12 +2,15 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Climb and Fold</title>
+<meta name="theme-color" content="#08192c">
+<script>/* the theme from Settings, before anything is drawn (js/settings.js does the rest) */
+try{const s=JSON.parse(localStorage.getItem('cf-settings')||'{}'),t=s.theme==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):s.theme==='light'?'light':'dark';document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=a1b60252">
+<link rel="stylesheet" href="css/style.css?v=d5f2d7a2">
 </head><body>
 <div class="wrap">
-<header><h1>Climb and Fold</h1><span class="tag" id="mpbadge" hidden></span><span class="meta" id="meta">Round 1</span><span class="sp"></span><span class="hbtns"><button id="pauseb" hidden aria-keyshortcuts="P"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2h3v12H4zM9 2h3v12H9z"/></svg><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l10 6-10 6z"/></svg><span>Pause</span></button><button id="newg">New game</button></span></header>
+<header><h1>Climb and Fold</h1><span class="tag" id="mpbadge" hidden></span><span class="meta" id="meta">Round 1</span><span class="sp"></span><span class="hbtns"><button id="pauseb" hidden aria-keyshortcuts="P"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2h3v12H4zM9 2h3v12H9z"/></svg><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l10 6-10 6z"/></svg><span>Pause</span></button><button id="newg">New game</button><button id="setb" aria-label="Settings" title="Settings" aria-haspopup="dialog"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.2h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></button></span></header>
 <section class="table" id="table" aria-label="Card table">
   <div class="seats" id="seats"></div>
   <div class="mid">
@@ -17,8 +20,9 @@
     <div class="msg" id="msg"></div>
   </div>
   <div class="me">
-    <div class="mebar"><b style="font:700 18px Outfit,sans-serif">You</b><span class="tagslot"><span class="tag yturn off" id="yturn">Your turn</span><span class="tag off" id="mytag"></span></span><span class="chips" id="mychips"></span><span class="acts"><button id="draw">Draw a card</button><button id="fold">Fold</button></span></div>
+    <div class="mebar"><b style="font:700 18px Outfit,sans-serif">You</b><span class="tagslot"><span class="tag yturn off" id="yturn">Your turn</span><span class="tag off" id="mytag"></span></span><span class="chips" id="mychips"></span><span class="acts"><button id="hintb" hidden aria-keyshortcuts="H">Hint</button><button id="draw" aria-keyshortcuts="D">Draw a card</button><button id="fold" aria-keyshortcuts="F">Fold</button></span></div>
     <div class="hand" id="hand" aria-label="Your hand"></div>
+    <div class="tracker" id="tracker" hidden></div>
   </div>
   <div class="overlay" id="overlay" hidden><div class="panel" id="panel"></div></div>
 </section>
@@ -58,17 +62,48 @@
   </div>
 </div>
 </div>
+<dialog id="settings" aria-labelledby="sethead">
+  <div class="sethead"><h2 id="sethead">Settings</h2><button class="setx" aria-label="Close settings">×</button></div>
+  <section><h3>Help</h3>
+    <label class="tog"><input type="checkbox" id="s-help"><span>Show the cards you can play<small>Outlines them in gold and says what fits. Off: you pick, and a card that doesn’t fit bounces back.</small></span></label>
+    <label class="tog"><input type="checkbox" id="s-tracker"><span>Card tracker<small>Under your hand: how many of each card you haven’t seen yet this round.</small></span></label>
+    <label class="tog"><input type="checkbox" id="s-hint"><span>Hint button<small>Asks the Champion what it would do with your cards (in games against bots).</small></span></label>
+  </section>
+  <section><h3>Sound</h3>
+    <label class="tog"><input type="checkbox" id="s-sound"><span>Sound</span></label>
+    <div class="slide"><label for="s-sfx">Effects</label><input type="range" id="s-sfx" min="0" max="100" step="5"><output id="o-sfx" for="s-sfx"></output></div>
+    <div class="slide"><label for="s-music">Music</label><input type="range" id="s-music" min="0" max="100" step="5"><output id="o-music" for="s-music"></output></div>
+    <p class="note" id="s-musicnote">No music yet. Add your tracks to assets/audio (see its README).</p>
+  </section>
+  <section><h3>Look</h3>
+    <div class="seg" role="radiogroup" aria-label="Theme"><span class="seglab">Theme</span>
+      <label><input type="radio" name="theme" value="dark"><span>Dark</span></label><label><input type="radio" name="theme" value="light"><span>Light</span></label><label title="Follows your device’s light or dark setting"><input type="radio" name="theme" value="system"><span>Auto</span></label></div>
+    <div class="row"><label for="s-design">Cards</label><select id="s-design"></select></div>
+    <div class="preview" id="s-preview"></div>
+    <div class="seg" role="radiogroup" aria-label="Animations"><span class="seglab">Animations</span>
+      <label><input type="radio" name="motion" value="full"><span>Full</span></label><label><input type="radio" name="motion" value="reduced"><span>Reduced</span></label></div>
+  </section>
+  <section><h3>Your stats</h3><div id="s-stats"></div><button id="s-reset" class="quiet">Reset stats</button></section>
+  <section class="keys"><h3>Keys</h3>
+    <dl><div><dt><kbd>1</kbd>–<kbd>6</kbd>, <kbd>L</kbd></dt><dd>play that card</dd></div><div><dt><kbd>D</kbd></dt><dd>draw a card</dd></div><div><dt><kbd>F</kbd></dt><dd>fold</dd></div>
+    <div><dt><kbd>H</kbd></dt><dd>hint (when it’s on)</dd></div><div><dt><kbd>P</kbd></dt><dd>pause or resume</dd></div><div><dt><kbd>N</kbd></dt><dd>next round, or Start game</dd></div><div><dt><kbd>,</kbd></dt><dd>open Settings</dd></div></dl>
+  </section>
+</dialog>
 <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
-<script src="js/util.js?v=69a58a4e"></script>
+<script src="assets/audio/sounds.js?v=81006ef1"></script>
+<script src="assets/cards/designs.js?v=1afa944a"></script>
+<script src="js/util.js?v=3410fa76"></script>
+<script src="js/settings.js?v=05fa15e0"></script>
 <script src="js/rules.js?v=bc5ed675"></script>
-<script src="js/cards.js?v=905a9b54"></script>
+<script src="js/cards.js?v=d7edc449"></script>
 <script src="js/bots.js?v=86cf1995"></script>
 <script src="js/ml.js?v=2f0ec742"></script>
-<script src="js/game.js?v=c009e748"></script>
+<script src="js/game.js?v=2646a99d"></script>
 <script src="js/anim.js?v=fc7cd2af"></script>
-<script src="js/table.js?v=dea52be5"></script>
-<script src="js/setup.js?v=08343605"></script>
-<script src="js/net.js?v=fc9215df"></script>
+<script src="js/table.js?v=ad6144af"></script>
+<script src="js/setup.js?v=95e29481"></script>
+<script src="js/net.js?v=57087aff"></script>
 <script src="js/lobby.js?v=82f827d0"></script>
-<script src="js/main.js?v=63c2dc4f"></script>
+<script src="js/audio.js?v=a89b6293"></script>
+<script src="js/main.js?v=a9f35d0d"></script>
 </body></html>

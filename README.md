@@ -15,6 +15,14 @@ A small card game you can play in the browser against bots or with friends.
 
 **Pause:** in a game against bots, press *Pause* (or P) to stop the bots and the turn clock. Switching tabs pauses too.
 
+**Settings** (the gear at the top right, or the comma key):
+- *Help:* outline the cards you can play (on by default; off, you pick and a card that doesn't fit bounces back), a card tracker (how many of each card you haven't seen this round), and a Hint button that asks the Champion bot.
+- *Sound:* on or off, with separate volumes for effects and music. Soft built-in effects play until you add your own files (see [assets/audio](assets/audio/README.md)).
+- *Look:* dark, light, or following your device; the card design (Classic, Bold, or a design made of your own pictures, see [assets/cards](assets/cards/README.md)); full or reduced animations.
+- *Your stats* and the keyboard keys: 1–6 and L play a card, D draws, F folds, H asks for a hint, N goes on to the next round.
+
+**Leaving an online game:** if someone closes the page or loses the connection, their seat says *Left* and the Champion bot plays it for the rest of the game.
+
 **Report:** [docs/report.pdf](docs/report.pdf) covers the latest update: pause, the bug fixes, and how strong the ML bot is.
 
 ## Files
@@ -26,6 +34,7 @@ The game is a plain web page with no build step: open `index.html` (it also work
 | `index.html` | The page: the table, the setup boxes, and the list of files below. |
 | `css/style.css` | All the styling. |
 | `js/util.js` | Small helpers used everywhere. |
+| `js/settings.js` | Settings (saved in the browser), the Settings dialog and your stats. |
 | `js/rules.js` | The rules of the cards (also loaded by the ML tools in Node). |
 | `js/cards.js` | How a card looks. |
 | `js/bots.js` | The bots (also loaded by the ML tools in Node). |
@@ -36,9 +45,12 @@ The game is a plain web page with no build step: open `index.html` (it also work
 | `js/setup.js` | Table setup and the buttons and keys you play with. |
 | `js/net.js` | Playing with friends over direct connections (PeerJS). |
 | `js/lobby.js` | Hosting and joining a table. |
+| `js/audio.js` | Sound effects and music. |
 | `js/main.js` | Start-up, loaded last. |
+| `assets/audio/` | Your sounds and music, listed in `sounds.js`. |
+| `assets/cards/` | Card designs made of pictures, listed in `designs.js`; `mountain/` is an example. |
 | `ml/` | Training and testing the ML bot. |
-| `tools/stamp.js` | Run `node tools/stamp.js` after changing a file in `css/` or `js/`: it updates the `?v=` on its link so browsers fetch the new copy. |
+| `tools/stamp.js` | Run `node tools/stamp.js` after changing a file in `css/`, `js/` or `assets/`: it updates the `?v=` on its link so browsers fetch the new copy. |
 | `docs/` | Reports. |
 
 The scripts are plain scripts loaded in order, sharing one scope, so a file can use what an earlier file defines.

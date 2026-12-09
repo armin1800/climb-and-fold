@@ -91,6 +91,7 @@ function clockTick(){
   const secs=+(S.cfg.clock||10), rem=S.paused&&S.pauseLeft!=null?S.pauseLeft:Math.max(0,S.deadline-Date.now()), n=Math.ceil(rem/1000), low=n<=3;
   el.hidden=false;el.classList.toggle('low',low);el.classList.toggle('mine',S.cur===ME);
   el.querySelector('b').textContent=n;
+  if(S.cur===ME&&low&&!S.paused&&n>0&&n!==heard.sec){heard.sec=n;sound.play('tick')}
   el.setAttribute('aria-label',(S.cur===ME?'Your':S.players[S.cur].name+'’s')+' time: '+n+' seconds');
   el.querySelector('.arc').style.strokeDashoffset=String(175.93*(1-Math.min(1,rem/(secs*1000))));
   document.querySelectorAll('.seat .clk').forEach(k=>{k.textContent=n+'s';k.classList.toggle('low',low)});

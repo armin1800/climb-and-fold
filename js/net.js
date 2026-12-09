@@ -8,7 +8,7 @@ function queueShare(){if(NET.shareQ)return;NET.shareQ=true;setTimeout(()=>{NET.s
 function pub(forPeer){
   return{seq:++NET.seq,turn:S.turn,lastAct:S.lastAct,
     players:S.players.map(p=>({name:p.name,kind:p.kind,peer:p.peer||'',host:!!p.host,left:!!p.left,hand:p.peer&&p.peer===forPeer?p.hand:p.hand.map(()=>0),status:p.status,score:p.score,draws:p.draws,last:p.last||null})),
-    top:S.top,played:S.played.slice(-6),nPlayed:S.played.length,deckN:S.deck.length,anyFolded:S.anyFolded,cur:S.cur,starter:S.starter,round:S.round,phase:S.phase,
+    top:S.top,played:S.played.slice(-6),nPlayed:S.played.length,playedCnt:[1,2,3,4,5,6,7].map(c=>S.played.filter(x=>x===c).length),deckN:S.deck.length,anyFolded:S.anyFolded,cur:S.cur,starter:S.starter,round:S.round,phase:S.phase,
     result:S.result,log:S.log.slice(0,12),clock:+(S.cfg.clock||0),left:S.deadline&&S.phase==='play'?Math.max(0,S.deadline-Date.now()):null};
 }
 function share(){
@@ -63,7 +63,7 @@ function cleanState(d){
     rows:d.result.rows.slice(0,4).map(r=>{r=r&&typeof r==='object'?r:{};return{name:String(r.name||'').slice(0,24),hand:Array.isArray(r.hand)?r.hand.slice(0,56).map(card).filter(Boolean):[],
       pts:int(r.pts,0,999,0),back:int(r.back,0,10,0),total:int(r.total,0,999,0),status:String(r.status||'').slice(0,20)}})}:null;
   return{seq:int(d.seq,0,1e15,0),turn:int(d.turn,0,1e9,0),lastAct:la,players,top:int(d.top,1,7,1),
-    played:Array.isArray(d.played)?d.played.slice(-6).map(c=>int(c,1,7,1)):[],nPlayed:int(d.nPlayed,0,99,0),deckN:int(d.deckN,0,56,0),anyFolded:!!d.anyFolded,
+    played:Array.isArray(d.played)?d.played.slice(-6).map(c=>int(c,1,7,1)):[],playedCnt:Array.isArray(d.playedCnt)&&d.playedCnt.length===7?d.playedCnt.map(k=>int(k,0,8,0)):null,nPlayed:int(d.nPlayed,0,99,0),deckN:int(d.deckN,0,56,0),anyFolded:!!d.anyFolded,
     cur:int(d.cur,0,n-1,0),starter:int(d.starter,0,n-1,0),round:int(d.round,0,9999,0),phase:['wait','play','roundEnd','over'].includes(d.phase)?d.phase:'wait',result:res,
     log:Array.isArray(d.log)?d.log.slice(0,12).filter(e=>e&&typeof e.t==='string').map(e=>({t:e.t.slice(0,200),cls:e.cls==='sys'?'sys':'',s:int(e.s,-1,3,-1)})):[],
     clock:int(d.clock,0,60,0),left:typeof d.left==='number'?int(d.left,0,60000,0):null};
@@ -83,7 +83,7 @@ function onState(msg){
     NET.turnSeen=d.turn;ME=newMe;
     const dl=typeof d.left==='number'?rcv+d.left:null;
     const keepDl=S&&S.deadline&&dl&&S.turn===d.turn&&S.cur===d.cur&&Math.abs(S.deadline-dl)<1500?S.deadline:dl;
-    S={cfg:{peek:false,speed:650,clock:+d.clock||0},deadline:keepDl,players:d.players,deck:new Array(d.deckN||0),top:d.top,played:d.played,playedN:d.nPlayed,anyFolded:d.anyFolded,cur:d.cur,
+    S={cfg:{peek:false,speed:650,clock:+d.clock||0},deadline:keepDl,players:d.players,deck:new Array(d.deckN||0),top:d.top,played:d.played,playedN:d.nPlayed,playedCnt:d.playedCnt,anyFolded:d.anyFolded,cur:d.cur,
        starter:d.starter,round:d.round,phase:d.phase,result:d.result,log:d.log||[],turn:d.turn,lastAct:d.lastAct};
     lobbyUI();render();
     if(la&&fresh&&la.a&&la.a[0]==='fold'&&la.seat!==ME)pulse(la.seat);

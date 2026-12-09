@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 350" width="250" height="350">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdfaf2"/><stop offset="1" stop-color="#cfddf6"/></linearGradient><clipPath id="c"><rect width="250" height="350" rx="20"/></clipPath></defs>
+<g clip-path="url(#c)"><rect width="250" height="350" fill="url(#s)"/><path d="M0 300 L120 270 L190 230 L245 260 L250 290 L250 350 L0 350Z" fill="#9ebaed"/><path d="M0 318 L0 288 L70 210 L125 278 L250 308 L250 350 L0 350Z" fill="#6894e4"/><path d="M0 350 L0 330 L45 260 L125 190 L195 270 L250 320 L250 350Z" fill="#2766d8"/><path d="M103 212 L125 190 L146 214 L133 208 L125 218 L116 207Z" fill="#fff" opacity=".92"/></g>
+<text x="125" y="138" text-anchor="middle" font-family="Outfit,Arial,sans-serif" font-weight="800" font-size="104" fill="#2766d8">5</text>
+<text x="20" y="44" font-family="Outfit,Arial,sans-serif" font-weight="800" font-size="34" fill="#2766d8">5</text>
+<text x="230" y="306" font-family="Outfit,Arial,sans-serif" font-weight="800" font-size="34" fill="#fff" text-anchor="end" transform="rotate(180 220 294)">5</text>
+<rect x="3" y="3" width="244" height="344" rx="18" fill="none" stroke="#2766d8" stroke-opacity=".35" stroke-width="4"/>
+</svg>

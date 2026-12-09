@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 350" width="250" height="350">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdfaf2"/><stop offset="1" stop-color="#f5d1d4"/></linearGradient><clipPath id="c"><rect width="250" height="350" rx="20"/></clipPath></defs>
+<g clip-path="url(#c)"><rect width="250" height="350" fill="url(#s)"/><path d="M0 300 L120 270 L190 274 L245 260 L250 290 L250 350 L0 350Z" fill="#eba1a7"/><path d="M0 318 L0 288 L70 254 L125 278 L250 308 L250 350 L0 350Z" fill="#e06d77"/><path d="M0 350 L0 330 L45 304 L125 234 L195 314 L250 320 L250 350Z" fill="#d22f3c"/><path d="M103 256 L125 234 L146 258 L133 252 L125 262 L116 251Z" fill="#fff" opacity=".92"/></g>
+<text x="125" y="138" text-anchor="middle" font-family="Outfit,Arial,sans-serif" font-weight="800" font-size="104" fill="#d22f3c">3</text>
+<text x="20" y="44" font-family="Outfit,Arial,sans-serif" font-weight="800" font-size="34" fill="#d22f3c">3</text>
+<text x="230" y="306" font-family="Outfit,Arial,sans-serif" font-weight="800" font-size="34" fill="#fff" text-anchor="end" transform="rotate(180 220 294)">3</text>
+<rect x="3" y="3" width="244" height="344" rx="18" fill="none" stroke="#d22f3c" stroke-opacity=".35" stroke-width="4"/>
+</svg>

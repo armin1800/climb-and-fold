@@ -1,4 +1,5 @@
 /* Start-up: runs last, once everything else is loaded. */
+applySettings();   // theme, card design, animations and sound, from Settings
 setInterval(clockTick,200);
 $('mpname').value=localGet('mpname');
 getRoom().then(r=>{
